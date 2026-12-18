@@ -1,0 +1,13 @@
+flask
+flask-cors
+requests
+pandas
+numpy
+openpyxl
+scikit-learn
+xgboost
+matplotlib
+statsmodels
+eptr2
+yfinance
+# prophet  (optional; ptf_agent.py skips that model when Prophet is missing)

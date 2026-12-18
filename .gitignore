@@ -1,0 +1,15 @@
+# secrets
+.env
+# confidential / generated data — never commit real company data
+*.xlsx
+*.xlsm
+*.csv
+stok_risk/ciktilar/
+fason_risk/*.json
+talep_tahmini/*.json
+gizlilik_kayit.jsonl
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/

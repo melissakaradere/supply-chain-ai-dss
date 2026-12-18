@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subcontract Stock Risk Agent</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap');
+
+:root {
+  --bg:      #f3f5f9;
+  --s1:      #ffffff;
+  --s2:      #f6f8fb;
+  --s3:      #edf1f7;
+  --border:  #dde3ec;
+  --border2: #c5cfdd;
+  --text:    #2b3a4f;
+  --dim:     #66758c;
+  --bright:  #0f1b2d;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Syne', sans-serif;
+  --cyan:   #0b7ec2;
+  --green:  #0a8a56;
+  --orange: #c96a00;
+  --red:    #d62845;
+  --purple: #7a3fe0;
+  --yellow: #a67700;
+  --xgb:    #b8722a;
+  --svm:    #8a5cc7;
+  --rf:     #2f78c4;
+  --iforest:#1f9e74;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; }
+body { background:var(--bg); color:var(--text); font-family:var(--sans); display:flex; flex-direction:column; }
+
+.header {
+  display:flex; align-items:center; gap:16px;
+  padding:0 20px; height:52px;
+  background:var(--s1); border-bottom:1px solid var(--border);
+  flex-shrink:0; z-index:100;
+}
+.logo { font-family:var(--mono); font-size:12px; color:var(--xgb); letter-spacing:3px; font-weight:700; }
+.logo em { color:var(--dim); font-style:normal; }
+.nav-tabs { display:flex; gap:2px; margin-left:24px; }
+.nav-tab {
+  padding:6px 16px; border-radius:6px; font-family:var(--mono);
+  font-size:11px; letter-spacing:1px; cursor:pointer;
+  transition:all .2s; color:var(--dim); border:1px solid transparent; background:transparent;
+}
+.nav-tab:hover { color:var(--text); background:var(--s3); }
+.nav-tab.active { color:var(--xgb); background:rgba(184,114,42,.08); border-color:rgba(184,114,42,.2); }
+.header-right { margin-left:auto; display:flex; align-items:center; gap:12px; }
+.live-badge { display:flex; align-items:center; gap:6px; padding:4px 10px; background:rgba(10,138,86,.06); border:1px solid rgba(10,138,86,.2); border-radius:20px; }
+.live-dot { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation:blink 1.5s infinite; }
+.live-text { font-family:var(--mono); font-size:10px; color:var(--green); letter-spacing:1px; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+.clock { font-family:var(--mono); font-size:11px; color:var(--dim); }
+.active-algo-badge { padding:3px 12px; border-radius:12px; font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:1px; border:1px solid; transition:all .3s; }
+
+.app { height:calc(100vh - 52px); display:flex; overflow:hidden; }
+
+.sidebar-left {
+  width:260px; flex-shrink:0; background:var(--s1); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; overflow-y:auto;
+}
+.sidebar-left::-webkit-scrollbar { width:3px; }
+.sidebar-left::-webkit-scrollbar-thumb { background:var(--border2); }
+
+.sb-section { padding:14px 16px; border-bottom:1px solid var(--border); }
+.sb-label { font-family:var(--mono); font-size:9px; color:var(--dim); letter-spacing:3px; text-transform:uppercase; margin-bottom:10px; }
+
+.algo-card {
+  display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:7px;
+  border:1px solid transparent; cursor:pointer; transition:all .2s; margin-bottom:4px;
+  background:var(--s2); position:relative; overflow:hidden;
+}
+.algo-card::after { content:''; position:absolute; left:0;top:0;bottom:0; width:2px; border-radius:2px; transition:opacity .2s; opacity:0; }
+.algo-card:hover { border-color:var(--border2); transform:translateX(2px); }
+.algo-card.active { background:var(--s3); border-color:var(--border2); transform:translateX(4px); }
+.algo-card.active::after { opacity:1; }
+.algo-pip { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.algo-body { flex:1; min-width:0; }
+.algo-name { font-family:var(--mono); font-size:11px; font-weight:500; }
+.algo-stats { display:flex; gap:6px; margin-top:2px; }
+.algo-stat { font-family:var(--mono); font-size:9px; color:var(--dim); }
+.algo-stat b { font-weight:700; }
+.algo-tick { font-size:10px; opacity:0; transition:opacity .2s; }
+.algo-card.active .algo-tick { opacity:1; }
+.compare-all-btn {
+  width:100%; padding:8px; margin-top:6px; background:transparent; border:1px dashed var(--border2);
+  border-radius:7px; color:var(--dim); font-family:var(--mono); font-size:10px;
+  cursor:pointer; transition:all .2s; letter-spacing:1px;
+}
+.compare-all-btn:hover { border-color:var(--xgb); color:var(--xgb); background:rgba(184,114,42,.04); }
+
+.metric-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.metric-chip { padding:8px; background:var(--s2); border-radius:6px; border:1px solid var(--border); }
+.metric-chip-val { font-family:var(--mono); font-size:14px; font-weight:700; line-height:1; }
+.metric-chip-lbl { font-size:9px; color:var(--dim); margin-top:3px; letter-spacing:.5px; }
+
+.cmd-btn {
+  display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--s2);
+  border:1px solid var(--border); border-radius:6px; cursor:pointer; transition:all .15s;
+  color:var(--text); font-family:var(--sans); font-size:11px; width:100%; margin-bottom:4px; text-align:left;
+}
+.cmd-btn:hover { border-color:var(--xgb); color:var(--xgb); background:rgba(184,114,42,.04); }
+.cmd-icon { font-size:12px; flex-shrink:0; }
+
+.main-center { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+
+.tab-panel { display:none; }
+.tab-panel.active { display:flex; flex:1; height:0; flex-direction:column; }
+#tab-dashboard, #tab-rso, #tab-siparis { overflow-y:auto; }
+#tab-dashboard::-webkit-scrollbar, #tab-rso::-webkit-scrollbar, #tab-siparis::-webkit-scrollbar { width:3px; }
+#tab-dashboard::-webkit-scrollbar-thumb, #tab-rso::-webkit-scrollbar-thumb, #tab-siparis::-webkit-scrollbar-thumb { background:var(--border2); }
+
+.chat-area { flex:1; height:0; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:16px; }
+.chat-area::-webkit-scrollbar { width:3px; }
+.chat-area::-webkit-scrollbar-thumb { background:var(--border2); }
+
+.welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; text-align:center; padding:40px; gap:12px; }
+.welcome-icon { width:64px; height:64px; border-radius:18px; background:linear-gradient(135deg,rgba(184,114,42,.15),rgba(214,40,69,.08)); border:1px solid rgba(184,114,42,.25); display:flex; align-items:center; justify-content:center; font-size:28px; margin-bottom:4px; }
+.welcome h2 { font-family:var(--mono); font-size:15px; color:var(--xgb); letter-spacing:2px; }
+.welcome p { font-size:13px; color:var(--dim); max-width:400px; line-height:1.7; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:6px; }
+.chip { padding:5px 12px; border:1px solid var(--border2); border-radius:16px; font-size:11px; color:var(--dim); cursor:pointer; transition:all .15s; background:var(--s1); font-family:var(--mono); }
+.chip:hover { border-color:var(--xgb); color:var(--xgb); }
+
+.msg { display:flex; gap:10px; animation:fadeUp .25s ease; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+.msg.user { flex-direction:row-reverse; }
+.msg-av { width:30px; height:30px; border-radius:7px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; font-family:var(--mono); }
+.msg.user .msg-av { background:linear-gradient(135deg,#1a3090,#3355cc); color:white; font-size:10px; }
+.msg-bubble { max-width:680px; padding:12px 14px; border-radius:10px; font-size:13px; line-height:1.7; }
+.msg.user .msg-bubble { background:#e7effd; border:1px solid #bfd2f5; border-top-right-radius:3px; }
+.msg.agent .msg-bubble { background:var(--s1); border:1px solid var(--border); border-top-left-radius:3px; }
+.msg-model-tag { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:8px; font-family:var(--mono); font-size:9px; font-weight:700; margin-bottom:8px; border:1px solid; }
+.sys-note { text-align:center; padding:5px; }
+.sys-note span { font-family:var(--mono); font-size:9px; color:var(--dim); padding:3px 10px; border:1px solid var(--border); border-radius:12px; background:var(--s1); }
+
+.thinking { display:flex; align-items:center; gap:8px; padding:10px 14px; background:var(--s1); border:1px solid var(--border); border-radius:10px; font-size:12px; color:var(--dim); font-family:var(--mono); max-width:280px; }
+.dots span { display:inline-block; width:4px; height:4px; border-radius:50%; background:var(--xgb); animation:dot 1.2s infinite; margin:0 2px; }
+.dots span:nth-child(2){animation-delay:.2s}
+.dots span:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,60%,100%{opacity:.2;transform:scale(.8)}30%{opacity:1;transform:scale(1.1)}}
+
+.badge { display:inline-block; padding:1px 7px; border-radius:3px; font-size:9px; font-family:var(--mono); font-weight:700; letter-spacing:.5px; }
+.b-red    { background:rgba(214,40,69,.15);  color:#b3142e; border:1px solid rgba(214,40,69,.3); }
+.b-yellow { background:rgba(166,119,0,.12); color:#a67700; border:1px solid rgba(166,119,0,.25); }
+.b-orange { background:rgba(201,106,0,.12);  color:#c96a00; border:1px solid rgba(201,106,0,.25); }
+.b-green  { background:rgba(10,138,86,.08);  color:#0a8a56; border:1px solid rgba(10,138,86,.2); }
+.b-blue   { background:rgba(63,95,214,.12);color:#3f5fd6; border:1px solid rgba(63,95,214,.25); }
+
+.input-wrap { padding:12px 20px; border-top:1px solid var(--border); background:var(--s1); flex-shrink:0; }
+.input-row { display:flex; gap:8px; align-items:flex-end; background:var(--s2); border:1px solid var(--border2); border-radius:10px; padding:8px 12px; transition:border-color .2s; }
+.input-row:focus-within { border-color:var(--xgb); }
+textarea { flex:1; background:transparent; border:none; outline:none; color:var(--bright); font-family:var(--sans); font-size:13px; resize:none; max-height:100px; line-height:1.5; padding:2px 0; }
+textarea::placeholder { color:var(--dim); }
+.send-btn { width:34px; height:34px; border-radius:7px; background:var(--xgb); border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all .15s; color:var(--bg); font-size:14px; font-weight:700; }
+.send-btn:hover { background:#9c5f20; transform:scale(1.05); }
+.send-btn:disabled { opacity:.35; cursor:not-allowed; transform:none; }
+.input-hint { font-family:var(--mono); font-size:9px; color:var(--dim); text-align:center; margin-top:6px; }
+
+.dashboard-grid { padding:20px; display:grid; grid-template-columns:repeat(3,1fr); gap:14px; align-content:start; }
+.card { background:var(--s1); border:1px solid var(--border); border-radius:12px; padding:16px; position:relative; overflow:hidden; }
+.card-title { font-family:var(--mono); font-size:10px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:14px; }
+.card.span2 { grid-column:span 2; }
+.card.span3 { grid-column:span 3; }
+
+.kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+.kpi { padding:14px; background:var(--s2); border-radius:8px; border:1px solid var(--border); }
+.kpi-val { font-family:var(--mono); font-size:24px; font-weight:700; line-height:1; }
+.kpi-lbl { font-size:10px; color:var(--dim); margin-top:4px; }
+.kpi-trend { font-family:var(--mono); font-size:10px; margin-top:6px; }
+
+.model-comp-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.model-comp-name { font-family:var(--mono); font-size:10px; width:130px; flex-shrink:0; }
+.model-comp-track { flex:1; height:8px; background:var(--border); border-radius:4px; overflow:hidden; }
+.model-comp-fill { height:100%; border-radius:4px; transition:width .8s ease; }
+.model-comp-val { font-family:var(--mono); font-size:10px; color:var(--dim); width:55px; text-align:right; }
+
+.risk-dist { display:flex; flex-direction:column; gap:8px; }
+.risk-dist-row { display:flex; align-items:center; gap:10px; }
+.risk-dist-label { font-family:var(--mono); font-size:10px; width:80px; }
+.risk-dist-bar-wrap { flex:1; height:20px; background:var(--s2); border-radius:4px; overflow:hidden; }
+.risk-dist-bar { height:100%; border-radius:4px; display:flex; align-items:center; padding-left:8px; font-family:var(--mono); font-size:9px; font-weight:700; transition:width .8s ease; min-width:28px; }
+.risk-dist-count { font-family:var(--mono); font-size:10px; color:var(--dim); width:60px; text-align:right; }
+
+.risk-table { width:100%; border-collapse:collapse; font-size:11px; }
+.risk-table th { text-align:left; padding:6px 8px; background:var(--s2); color:var(--dim); font-family:var(--mono); font-size:9px; letter-spacing:1px; border-bottom:1px solid var(--border); }
+.risk-table td { padding:7px 8px; border-bottom:1px solid rgba(15,27,45,.06); font-family:var(--mono); font-size:10px; }
+.risk-table tr:hover td { background:rgba(15,27,45,.035); }
+
+.rso-grid { padding:20px; display:grid; grid-template-columns:1fr 1fr; gap:14px; align-content:start; }
+.rso-btn { width:100%; padding:10px 14px; border-radius:8px; cursor:pointer; font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:1px; transition:all .2s; display:flex; align-items:center; gap:8px; border:1px solid; margin-bottom:8px; }
+.rso-btn-primary { background:rgba(11,126,194,.1); border-color:rgba(11,126,194,.3); color:var(--cyan); }
+.rso-btn-primary:hover { background:rgba(11,126,194,.18); }
+.rso-btn-danger { background:rgba(214,40,69,.1); border-color:rgba(214,40,69,.3); color:var(--red); }
+.rso-btn-danger:hover { background:rgba(214,40,69,.18); }
+.rso-btn-success { background:rgba(10,138,86,.08); border-color:rgba(10,138,86,.2); color:var(--green); }
+.rso-btn-success:hover { background:rgba(10,138,86,.15); }
+.rso-btn-warn { background:rgba(201,106,0,.1); border-color:rgba(201,106,0,.3); color:var(--orange); }
+.rso-btn-warn:hover { background:rgba(201,106,0,.18); }
+
+.log-area { background:var(--s2); border:1px solid var(--border); border-radius:8px; padding:12px; height:180px; overflow-y:auto; font-family:var(--mono); font-size:10px; line-height:1.8; }
+.log-area::-webkit-scrollbar { width:2px; }
+.log-entry { display:flex; gap:8px; }
+.log-time { color:var(--dim); flex-shrink:0; }
+.log-ok { color:var(--green); }
+.log-warn { color:var(--orange); }
+.log-err { color:var(--red); }
+.log-info { color:var(--cyan); }
+
+.form-group { margin-bottom:10px; }
+.form-label { font-family:var(--mono); font-size:10px; color:var(--dim); margin-bottom:4px; display:block; letter-spacing:1px; }
+.form-input { width:100%; padding:8px 10px; background:var(--s2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:var(--mono); font-size:11px; outline:none; transition:border-color .2s; }
+.form-input:focus { border-color:var(--xgb); }
+.form-select { width:100%; padding:8px 10px; background:var(--s2); border:1px solid var(--border2); border-radius:6px; color:var(--text); font-family:var(--mono); font-size:11px; outline:none; cursor:pointer; }
+.status-row { display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--s2); border-radius:6px; border:1px solid var(--border); margin-bottom:6px; }
+.status-pip { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.status-text { font-family:var(--mono); font-size:10px; flex:1; }
+.status-badge { font-family:var(--mono); font-size:9px; padding:2px 7px; border-radius:10px; }
+.progress-wrap { margin-top:8px; }
+.progress-label { font-family:var(--mono); font-size:9px; color:var(--dim); margin-bottom:4px; display:flex; justify-content:space-between; }
+.progress-track { height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+.progress-fill { height:100%; border-radius:2px; background:var(--xgb); transition:width 1s ease; }
+
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,27,45,.38); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+.modal-overlay.open { display:flex; }
+.modal-box { background:var(--s1); border:1px solid var(--border2); border-radius:16px; padding:28px; max-width:500px; width:90%; position:relative; animation:modalIn .25s ease; }
+@keyframes modalIn { from{opacity:0;transform:scale(.93)} to{opacity:1;transform:scale(1)} }
+.modal-title { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--bright); margin-bottom:4px; }
+.modal-sub { font-family:var(--mono); font-size:10px; color:var(--dim); margin-bottom:20px; letter-spacing:.5px; }
+.modal-close { position:absolute; top:16px; right:16px; background:transparent; border:none; color:var(--dim); font-size:18px; cursor:pointer; transition:color .2s; }
+.modal-close:hover { color:var(--bright); }
+.modal-field { margin-bottom:12px; }
+.modal-field label { display:block; font-family:var(--mono); font-size:9px; color:var(--dim); margin-bottom:4px; letter-spacing:1px; }
+.modal-info { padding:10px 12px; background:var(--s2); border-radius:7px; border:1px solid var(--border); font-family:var(--mono); font-size:10px; color:var(--text); line-height:1.7; margin-bottom:16px; }
+.modal-actions { display:flex; gap:8px; justify-content:flex-end; }
+.rso-sub-label { font-family:var(--mono); font-size:9px; color:var(--dim); letter-spacing:3px; text-transform:uppercase; padding:8px 0 6px; margin:10px 0 6px; border-bottom:1px solid var(--border); }
+
+.toast-container { position:fixed; top:60px; right:20px; z-index:999; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+.toast { padding:10px 16px; border-radius:8px; font-family:var(--mono); font-size:11px; border:1px solid; display:flex; align-items:center; gap:8px; animation:slideIn .3s ease; pointer-events:all; max-width:320px; }
+@keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+.toast-success { background:rgba(10,138,86,.1); border-color:rgba(10,138,86,.3); color:var(--green); }
+.toast-error   { background:rgba(214,40,69,.1);  border-color:rgba(214,40,69,.3);  color:var(--red); }
+.toast-info    { background:rgba(11,126,194,.1);  border-color:rgba(11,126,194,.3);  color:var(--cyan); }
+.toast-warn    { background:rgba(201,106,0,.1);  border-color:rgba(201,106,0,.3);  color:var(--orange); }
+
+.sidebar-right { width:240px; flex-shrink:0; background:var(--s1); border-left:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto; }
+.sidebar-right::-webkit-scrollbar { width:3px; }
+.sidebar-right::-webkit-scrollbar-thumb { background:var(--border2); }
+.param-card { padding:10px; background:var(--s2); border-radius:7px; border:1px solid var(--border); }
+.param-name { font-size:10px; color:var(--dim); margin-bottom:4px; font-family:var(--mono); }
+.param-val { font-family:var(--mono); font-size:16px; font-weight:700; }
+.param-change { font-family:var(--mono); font-size:9px; margin-top:3px; }
+.up { color:var(--red); }
+.down { color:var(--green); }
+.neutral { color:var(--dim); }
+.tedi-row { display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); }
+.tedi-name { font-family:var(--mono); font-size:10px; }
+.tedi-score-bar { flex:1; height:4px; background:var(--border); border-radius:2px; margin:0 8px; overflow:hidden; }
+.tedi-score-fill { height:100%; border-radius:2px; }
+.tedi-score-val { font-family:var(--mono); font-size:10px; font-weight:700; width:36px; text-align:right; }
+</style>
+<link rel="stylesheet" href="sohbet.css">
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <a href="landing.html" style="font-family:var(--mono);font-size:11px;color:var(--xgb);letter-spacing:1px;text-decoration:none;padding:5px 14px;border:1px solid rgba(184,114,42,.4);border-radius:6px;transition:all .2s;flex-shrink:0;background:rgba(184,114,42,.07);font-weight:700" onmouseover="this.style.background='rgba(184,114,42,.15)'" onmouseout="this.style.background='rgba(184,114,42,.07)'">← HOME</a>
+  <div class="logo">SANITARY.FIRM<em>//</em>SUBCONTRACT.RISK</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('chat')">AI CHAT</button>
+    <button class="nav-tab" onclick="switchTab('dashboard')">DASHBOARD</button>
+    <button class="nav-tab" onclick="switchTab('rso')">RPA CONTROL</button>
+    <button class="nav-tab" onclick="switchTab('siparis')">ORDERS</button>
+  </div>
+  <div class="header-right">
+    <div class="active-algo-badge" id="headerBadge" style="color:var(--xgb);border-color:rgba(184,114,42,.3);background:rgba(184,114,42,.08)">XGB</div>
+    <div class="live-badge"><div class="live-dot"></div><span class="live-text">LIVE</span></div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="app">
+
+<!-- LEFT SIDEBAR -->
+<aside class="sidebar-left" id="sidebarLeft">
+  <div class="sb-section">
+    <div class="sb-label">Quick Queries</div>
+    <button class="cmd-btn" onclick="sendQ('['+MODELLER[aktif].isim+'] There are '+DAGILIM.acil+' URGENT records. Which supplier is the most critical and what should I do?')"><span class="cmd-icon">🔴</span>URGENT Record Analysis</button>
+    <button class="cmd-btn" onclick="sendQ('['+MODELLER[aktif].isim+'] Generate a risk report for all subcontract suppliers and rank their delay risks')"><span class="cmd-icon">📋</span>Supplier Risk Report</button>
+    <button class="cmd-btn" onclick="sendQ('['+MODELLER[aktif].isim+'] Recommend an urgent action plan for the URGENT records of '+enRiskliTedi())"><span class="cmd-icon">🏭</span>Top-Risk Supplier Plan</button>
+    <button class="cmd-btn" onclick="sendQ('['+MODELLER[aktif].isim+'] Prioritise the '+DAGILIM.kritik+' CRITICAL records')"><span class="cmd-icon">⚡</span>Critical Prioritisation</button>
+  </div>
+
+  <div class="sb-section">
+    <div class="sb-label">Algorithm</div>
+
+    <div class="algo-card active" id="ac-xgb" onclick="selectAlgo('xgb')" style="border-color:rgba(184,114,42,.15)">
+      <div class="algo-pip" style="background:var(--xgb);box-shadow:0 0 5px var(--xgb)"></div>
+      <div class="algo-body">
+        <div class="algo-name" style="color:var(--xgb)">XGBoost</div>
+        <div class="algo-stats"></div>
+      </div>
+      <div class="algo-tick" style="color:var(--xgb)">✓</div>
+    </div>
+
+    <div class="algo-card" id="ac-svm" onclick="selectAlgo('svm')">
+      <div class="algo-pip" style="background:var(--svm);box-shadow:0 0 5px var(--svm)"></div>
+      <div class="algo-body">
+        <div class="algo-name" style="color:var(--svm)">SVM</div>
+        <div class="algo-stats"></div>
+      </div>
+      <div class="algo-tick" style="color:var(--svm)">✓</div>
+    </div>
+
+    <div class="algo-card" id="ac-rf" onclick="selectAlgo('rf')">
+      <div class="algo-pip" style="background:var(--rf);box-shadow:0 0 5px var(--rf)"></div>
+      <div class="algo-body">
+        <div class="algo-name" style="color:var(--rf)">Random Forest</div>
+        <div class="algo-stats"></div>
+      </div>
+      <div class="algo-tick" style="color:var(--rf)">✓</div>
+    </div>
+
+    <div class="algo-card" id="ac-iforest" onclick="selectAlgo('iforest')">
+      <div class="algo-pip" style="background:var(--iforest);box-shadow:0 0 5px var(--iforest)"></div>
+      <div class="algo-body">
+        <div class="algo-name" style="color:var(--iforest)">Isolation Forest</div>
+        <div class="algo-stats"></div>
+      </div>
+      <div class="algo-tick" style="color:var(--iforest)">✓</div>
+    </div>
+
+    <button class="compare-all-btn" onclick="sendQ('Compare all 4 algorithms (XGBoost, SVM, Random Forest, Isolation Forest) for subcontract risk detection. Which one do you recommend?')">⇄ Compare All</button>
+  </div>
+</aside>
+
+<!-- MAIN CENTER -->
+<div class="main-center">
+
+  <!-- AI CHAT TAB -->
+  <div class="tab-panel active" id="tab-chat">
+    <div class="chat-area" id="chatArea">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">🏭</div>
+        <h2>SUBCONTRACT STOCK RISK AGENT</h2>
+        <p>Sanitary Firm Subcontract Production — an AI-assisted decision support system for supplier risk analysis, stock ageing detection and escalation management. ENM457/458 Bachelor's Thesis.</p>
+        <div class="chips">
+          <span class="chip" onclick="sendQ('Hello! Give me an overview of everything the subcontract risk system can do')">Introduce the system</span>
+          <span class="chip" onclick="sendQ('Which are the 5 most critical suppliers and what are their risk levels?')">Critical suppliers</span>
+          <span class="chip" onclick="sendQ('Compare the XGBoost and SVM models on the subcontract data')">Compare models</span>
+          <span class="chip" onclick="switchTab('dashboard')">Open dashboard</span>
+        </div>
+      </div>
+    </div>
+    <div class="input-wrap">
+      <div class="input-row">
+        <textarea id="chatInput" placeholder="Enter supplier risk analysis, delay forecast, or escalation command..." rows="1"
+          onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+      </div>
+      <div class="input-hint">Enter → Send · Shift+Enter → New line &nbsp;·&nbsp; 🔒 <b>Privacy note:</b> company, product and supplier identifiers are pseudonymized before transmission to the external LLM API.</div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD TAB -->
+  <div class="tab-panel" id="tab-dashboard">
+    <div class="dashboard-grid">
+
+      <!-- KPIs -->
+      <div class="card span3">
+        <div class="card-title">Subcontract Risk Summary — <span id="dash-algo-name" style="color:var(--xgb)">XGBoost</span> &nbsp;<span style="font-size:9px;color:var(--dim)" id="dash-kaynak">(1,742 records · risk class: days-in-stock thresholds · model: leakage-free, batch-grouped k=7 CV)</span></div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-val" style="color:var(--red)" id="kpi-acil">35</div>
+            <div class="kpi-lbl">URGENT</div>
+            <div class="kpi-trend" style="color:var(--red)">↑ ACT NOW</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" style="color:#c9356b" id="kpi-kritik">288</div>
+            <div class="kpi-lbl">CRITICAL</div>
+            <div class="kpi-trend" style="color:#c9356b">→ WITHIN 24 HOURS</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" style="color:var(--yellow)" id="kpi-riskli">333</div>
+            <div class="kpi-lbl">RISKY</div>
+            <div class="kpi-trend" style="color:var(--yellow)">→ WEEKLY FOLLOW-UP</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" style="color:#3f5fd6" id="kpi-izle">353</div>
+            <div class="kpi-lbl">WATCH</div>
+            <div class="kpi-trend" style="color:#3f5fd6">→ MONTHLY CHECK</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val" style="color:var(--green)" id="kpi-normal">733</div>
+            <div class="kpi-lbl">NORMAL</div>
+            <div class="kpi-trend" style="color:var(--green)">✓ ROUTINE MONITORING</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tedarikçi Risk -->
+      <div class="card">
+        <div class="card-title">Supplier Risk Summary</div>
+        <table class="risk-table">
+          <thead><tr><th>SUPPLIER</th><th>URGENT</th><th>CRITICAL</th><th>AVG. DAYS IN STOCK</th><th>RISK SCORE</th></tr></thead>
+          <tbody id="tedi-tbody">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- En Kritik Kayıtlar -->
+      <div class="card span2">
+        <div class="card-title">Most Critical Cases — URGENT Subcontract Records</div>
+        <table class="risk-table">
+          <thead><tr><th>#</th><th>SUPPLIER</th><th>MATERIAL</th><th>DAYS IN STOCK</th><th>QUANTITY</th><th>RISK</th><th>ACTION</th></tr></thead>
+          <tbody id="kritik-tbody">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Risk Dağılımı -->
+      <div class="card">
+        <div class="card-title">Risk Distribution — <span id="dash-toplam-kayit">1,742</span> Records</div>
+        <div class="risk-dist">
+          <div class="risk-dist-row">
+            <div class="risk-dist-label" style="color:var(--red)">URGENT</div>
+            <div class="risk-dist-bar-wrap"><div class="risk-dist-bar" id="rb-acil" style="width:2.01%;background:rgba(214,40,69,.6);color:var(--red)">35</div></div>
+            <div class="risk-dist-count">2.01%</div>
+          </div>
+          <div class="risk-dist-row">
+            <div class="risk-dist-label" style="color:#c9356b">CRITICAL</div>
+            <div class="risk-dist-bar-wrap"><div class="risk-dist-bar" id="rb-kritik" style="width:16.53%;background:rgba(201,53,107,.5);color:#c9356b">288</div></div>
+            <div class="risk-dist-count">16.53%</div>
+          </div>
+          <div class="risk-dist-row">
+            <div class="risk-dist-label" style="color:var(--yellow)">RISKY</div>
+            <div class="risk-dist-bar-wrap"><div class="risk-dist-bar" id="rb-riskli" style="width:19.12%;background:rgba(166,119,0,.4);color:var(--yellow)">333</div></div>
+            <div class="risk-dist-count">19.12%</div>
+          </div>
+          <div class="risk-dist-row">
+            <div class="risk-dist-label" style="color:#3f5fd6">WATCH</div>
+            <div class="risk-dist-bar-wrap"><div class="risk-dist-bar" id="rb-izle" style="width:20.26%;background:rgba(63,95,214,.3);color:#3f5fd6">353</div></div>
+            <div class="risk-dist-count">20.26%</div>
+          </div>
+          <div class="risk-dist-row">
+            <div class="risk-dist-label" style="color:var(--green)">NORMAL</div>
+            <div class="risk-dist-bar-wrap"><div class="risk-dist-bar" id="rb-normal" style="width:42.08%;background:rgba(10,138,86,.25);color:var(--green)">733</div></div>
+            <div class="risk-dist-count">42.08%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model Karşılaştırması -->
+      <div class="card span2" id="mc-f1"></div>
+
+      <!-- Veri sızıntısı kontrolü + Isolation Forest -->
+      <div class="card" id="mc-sizinti"></div>
+
+      <!-- Tablo 4.1.1 -->
+      <div class="card span3">
+        <div class="card-title">Model Comparison — leakage-free setup: days in stock is not an input, batch-grouped k=7 CV · <span id="model-kaynak" style="color:var(--xgb)">real data, v2</span></div>
+        <table class="risk-table">
+          <thead><tr><th>MODEL</th><th>MACRO F1</th><th>±</th><th>TRAIN F1</th><th>GAP</th><th>CONFIGURATION</th></tr></thead>
+          <tbody id="model-tbody"></tbody>
+        </table>
+        <div style="margin-top:10px;font-family:var(--mono);font-size:9px;color:var(--dim);line-height:1.7">
+          Features (8): quantity · remaining capacity (months) · units sold · segment code ·
+          supplier mean / median / maximum days in stock · supplier risk score. Because the risk label is derived from days-in-stock thresholds,
+          days in stock, stock age in days and monthly consumption (quantity / days in stock) are not given to the model. Because the same batch repeats across weekly reports,
+          all records of a batch are kept in the same fold. Missing values are imputed with KNN (k=5); StandardScaler for SVM.
+          Class balance: class_weight=balanced for RF and SVM, sample_weight for XGBoost.
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RSO KONTROL TAB -->
+  <div class="tab-panel" id="tab-rso">
+    <div class="rso-grid">
+
+      <div class="card">
+        <div class="card-title">Data Extraction</div>
+        <div class="rso-sub-label">SAP ERP Robots</div>
+        <button class="rso-btn rso-btn-warn" onclick="rsoTetikle('fason_cek')">📥 Pull Subcontract Stock Report</button>
+        <button class="rso-btn rso-btn-primary" onclick="rsoTetikle('tedi_guncelle')">🔄 Update Supplier Data</button>
+        <button class="rso-btn rso-btn-danger" onclick="rsoTetikle('yaslanma_cek')">📅 Pull Ageing Report</button>
+        <div class="rso-sub-label">Periodic Scan</div>
+        <div class="form-group" style="margin-bottom:8px">
+          <select class="form-select" id="tarama-sikligi">
+            <option>Every 15 minutes</option>
+            <option>Every 30 minutes</option>
+            <option>Hourly</option>
+            <option>Daily</option>
+          </select>
+        </div>
+        <button class="rso-btn rso-btn-success" onclick="veriYenile()">🔄 Update Now</button>
+        <div class="progress-wrap" id="progressWrap" style="display:none;margin-top:10px">
+          <div class="progress-label"><span id="progressLabel">Processing...</span><span id="progressPct">0%</span></div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Operations</div>
+        <div class="rso-sub-label">Process Robots</div>
+        <button class="rso-btn rso-btn-danger" onclick="openModal('eskalat')">🚨 Supplier Escalation</button>
+        <button class="rso-btn rso-btn-success" onclick="openModal('rapor')">📄 Create Subcontract Report</button>
+        <button class="rso-btn rso-btn-primary" onclick="openModal('mail')">📧 Send Alert E-mail</button>
+        <div class="rso-sub-label">System Status</div>
+        <div class="status-row">
+          <div class="status-pip" style="background:var(--dim)"></div>
+          <span class="status-text">SAP Subcontracting Module</span>
+          <span class="status-badge" style="background:rgba(102,117,140,.1);color:var(--dim);border:1px solid rgba(102,117,140,.3)">--</span>
+        </div>
+        <div class="status-row">
+          <div class="status-pip" style="background:var(--dim)"></div>
+          <span class="status-text">UiPath Robot</span>
+          <span class="status-badge" id="st-uipath" style="background:rgba(102,117,140,.1);color:var(--dim);border:1px solid rgba(102,117,140,.3)">--</span>
+        </div>
+        <div class="status-row">
+          <div class="status-pip" style="background:var(--cyan);box-shadow:0 0 5px var(--cyan);animation:blink 2s infinite"></div>
+          <span class="status-text">AI Risk Engine (XGBoost)</span>
+          <span class="status-badge" style="background:rgba(11,126,194,.1);color:var(--cyan);border:1px solid rgba(11,126,194,.2)">RUNNING</span>
+        </div>
+        <div class="status-row">
+          <div class="status-pip" style="background:var(--dim)"></div>
+          <span class="status-text">Mail Service</span>
+          <span class="status-badge" style="background:rgba(102,117,140,.1);color:var(--dim);border:1px solid rgba(102,117,140,.3)">--</span>
+        </div>
+        <div class="status-row">
+          <div class="status-pip" style="background:var(--dim)"></div>
+          <span class="status-text">Supplier Portal</span>
+          <span class="status-badge" style="background:rgba(102,117,140,.1);color:var(--dim);border:1px solid rgba(102,117,140,.3)">--</span>
+        </div>
+      </div>
+
+      <div class="card span2">
+        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Activity Log</span>
+          <span style="font-family:var(--mono);font-size:9px;color:var(--dim)">Latest RPA Operations</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="log-area" id="logArea">
+            <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-info">ℹ Subcontract Stock Risk Agent started. v3.0</span></div>
+            <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-ok">✓ SAP subcontracting module connected.</span></div>
+            <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-ok">✓ UiPath Robot is ready.</span></div>
+            <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-info">ℹ Risk class comes from days-in-stock thresholds; the model is evaluated in the leakage-free setup (batch-grouped k=7 CV)</span></div>
+            <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-warn">⚠ 35 URGENT subcontract records (TEDARIKCI_04: 32, TEDARIKCI_03: 3).</span></div>
+          </div>
+          <div style="background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:12px;height:180px;overflow-y:auto">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--dim);margin-bottom:8px;letter-spacing:2px">RECENT OPERATIONS</div>
+            <div id="recentRsoLog" style="display:flex;flex-direction:column;gap:4px">
+              <div data-empty="1" style="font-family:var(--mono);font-size:9px;color:var(--dim)">No operations yet</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UiPath Entegrasyon Notu -->
+      <div class="card span2" style="border-color:rgba(11,126,194,.15);background:rgba(11,126,194,.03)">
+        <div class="card-title" style="color:var(--cyan)">UiPath RPA Integration — Setup Note</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text);line-height:1.8;display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div>
+            <div style="color:var(--dim);font-size:9px;letter-spacing:2px;margin-bottom:8px">CURRENT STATUS</div>
+            <div style="margin-bottom:6px">All RPA buttons above currently run in <span style="color:var(--yellow)">simulation mode</span>. When UiPath Robot is not installed the system switches to simulation automatically — nothing breaks.</div>
+            <div style="color:var(--dim);font-size:9px;letter-spacing:2px;margin:12px 0 8px">FOR A REAL INTEGRATION</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div><span style="color:var(--cyan)">1.</span> Install UiPath Studio Community Edition → <a href="https://www.uipath.com/developers/community-edition-download" target="_blank" style="color:var(--cyan);text-decoration:none">uipath.com/community</a></div>
+              <div><span style="color:var(--cyan)">2.</span> Create a new project in UiPath Studio for each process</div>
+              <div><span style="color:var(--cyan)">3.</span> Save the project as <span style="color:var(--orange)">rso_processes/[ProcessName]/Main.xaml</span></div>
+              <div><span style="color:var(--cyan)">4.</span> While proxy.py is running, the buttons trigger the real robot automatically</div>
+            </div>
+          </div>
+          <div>
+            <div style="color:var(--dim);font-size:9px;letter-spacing:2px;margin-bottom:8px">PROCESS FILES</div>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--s2);border-radius:4px"><span>FasonStokRaporuCek</span><span style="color:var(--dim)">SAP → Excel</span></div>
+              <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--s2);border-radius:4px"><span>TedarikciGuncelle</span><span style="color:var(--dim)">Portal → Update</span></div>
+              <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--s2);border-radius:4px"><span>YaslanmaRaporuCek</span><span style="color:var(--dim)">SAP → Ageing</span></div>
+              <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--s2);border-radius:4px"><span>TedarikciEskalayon</span><span style="color:var(--dim)">Outlook → Notification</span></div>
+              <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--s2);border-radius:4px"><span>FasonRaporOlustur</span><span style="color:var(--dim)">PDF → Mail</span></div>
+              <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--s2);border-radius:4px"><span>UyariMailGonder</span><span style="color:var(--dim)">Outlook → Mail</span></div>
+            </div>
+            <div style="margin-top:10px;color:var(--dim);font-size:9px">The proxy triggers it with UiRobot.exe execute --file Main.xaml. Job status is shown in the log panel.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SİPARİŞ TAB -->
+  <div class="tab-panel" id="tab-siparis">
+    <div class="rso-grid">
+
+      <div class="card">
+        <div class="card-title">Create Subcontract Production Order</div>
+        <div class="form-group">
+          <label class="form-label">PRODUCT / SERIES CODE</label>
+          <input class="form-input" placeholder="e.g. URUN_1142" id="fs-urun">
+        </div>
+        <div class="form-group">
+          <label class="form-label">QUANTITY (m²)</label>
+          <input class="form-input" type="number" placeholder="Minimum 500 m²" id="fs-miktar">
+        </div>
+        <div class="form-group">
+          <label class="form-label">SUPPLIER</label>
+          <select class="form-select" id="fs-tedi">
+            <option>AI Recommendation (Risk-Based)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">DUE DATE</label>
+          <input class="form-input" type="date" id="fs-tarih">
+        </div>
+        <div class="form-group">
+          <label class="form-label">PRIORITY</label>
+          <select class="form-select" id="fs-oncelik">
+            <option>Standard</option><option>Urgent</option><option>Critical</option>
+          </select>
+        </div>
+        <button class="rso-btn rso-btn-primary" onclick="fasonEmriOlustur()">🏭 Send Subcontract Order to SAP (Simulated)</button>
+        <button class="rso-btn rso-btn-warn" onclick="aiFasonOner()">🤖 Get AI Supplier Recommendation</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">AI Scan — Risk-Based Supplier Recommendations</div>
+        <div id="fason-oneriler">
+          <div style="padding:20px;text-align:center;color:var(--dim);font-family:var(--mono);font-size:11px">Press the button below to start an AI scan</div>
+        </div>
+        <button class="rso-btn rso-btn-success" onclick="aiTarama()" style="margin-top:8px">🔍 Run AI Auto-Scan</button>
+      </div>
+
+      <div class="card span2">
+        <div class="card-title">Instant Risk Prediction — Single Record</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end">
+          <div><label class="form-label">SUPPLIER</label><select class="form-select" id="at-tedi"></select></div>
+          <div><label class="form-label">DAYS IN STOCK</label><input class="form-input" type="number" id="at-gun" placeholder="e.g. 75"></div>
+          <div><label class="form-label">QUANTITY (m²)</label><input class="form-input" type="number" id="at-miktar" placeholder="e.g. 1200"></div>
+          <button class="rso-btn rso-btn-primary" onclick="anlikTahmin()" style="margin-bottom:0">⚡ Predict</button>
+        </div>
+        <div id="at-sonuc" style="margin-top:12px;padding:10px 12px;background:var(--s2);border:1px solid var(--border);border-radius:7px;font-family:var(--mono);font-size:10px;line-height:1.7;color:var(--text)">The result will appear here.</div>
+      </div>
+
+      <div class="card span2">
+        <div class="card-title">Pending Subcontract Order Queue</div>
+        <table class="risk-table">
+          <thead><tr><th>ORDER NO</th><th>PRODUCT</th><th>QUANTITY</th><th>SUPPLIER</th><th>DUE DATE</th><th>STATUS</th><th>ACTION</th></tr></thead>
+          <tbody id="fason-tbody">
+            <tr><td colspan="7" style="text-align:center;color:var(--dim);padding:20px;font-family:var(--mono)">No orders yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div class="modal-overlay" id="modal-eskalat" onclick="if(event.target===this)closeModal('eskalat')">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('eskalat')">✕</button>
+      <div class="modal-title">🚨 Supplier Escalation</div>
+      <div class="modal-sub">UiPath — Outlook + SAP Supplier Portal integration</div>
+      <div class="modal-info">
+        The robot will send automatic escalation notices to suppliers with URGENT and CRITICAL records.<br>
+        <span id="esk-tedi"></span>
+
+        • A supplier block note will be created in SAP
+      </div>
+      <div class="modal-field">
+        <label>ESCALATION LEVEL</label>
+        <select class="form-select"><option>Level 1 — Supplier Manager</option><option>Level 2 — Senior Management</option><option>Level 3 — Crisis Desk</option></select>
+      </div>
+      <div class="modal-field">
+        <label>SCOPE</label>
+        <select class="form-select"><option>URGENT only (35 records)</option><option>URGENT + CRITICAL (323 records)</option><option>Specific Supplier</option></select>
+      </div>
+      <div class="modal-actions">
+        <button class="rso-btn rso-btn-warn" onclick="closeModal('eskalat')" style="margin-bottom:0;padding:8px 16px">Cancel</button>
+        <button class="rso-btn rso-btn-danger" onclick="closeModal('eskalat');rsoTetikle('eskalat')" style="margin-bottom:0;padding:8px 16px">🚨 Start Escalation</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-rapor" onclick="if(event.target===this)closeModal('rapor')">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('rapor')">✕</button>
+      <div class="modal-title">📄 Create Subcontract Report</div>
+      <div class="modal-sub">UiPath — comprehensive report with SAP + XGBoost AI analysis</div>
+      <div class="modal-info">
+        The robot will pull the SAP subcontract data, enrich it with AI analysis and create a PDF report.<br>
+        • Risk distribution (URGENT / CRITICAL / RISKY / WATCH / NORMAL)<br>
+        • Delay analysis by supplier · XGBoost recommended actions
+      </div>
+      <div class="modal-field">
+        <label>REPORT TYPE</label>
+        <select class="form-select"><option>Weekly Summary Report</option><option>Monthly Detailed Report</option><option>Emergency Report</option><option>Report by Supplier</option></select>
+      </div>
+      <div class="modal-field"><label>RECIPIENT</label><input class="form-input" value="supply.chain@sanitaryfirm.example" id="rapor-alici"></div>
+      <div class="modal-actions">
+        <button class="rso-btn rso-btn-warn" onclick="closeModal('rapor')" style="margin-bottom:0;padding:8px 16px">Cancel</button>
+        <button class="rso-btn rso-btn-success" onclick="closeModal('rapor');rsoTetikle('rapor')" style="margin-bottom:0;padding:8px 16px">📄 Create Report</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-mail" onclick="if(event.target===this)closeModal('mail')">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('mail')">✕</button>
+      <div class="modal-title">📧 Send Alert E-mail</div>
+      <div class="modal-sub">UiPath — Outlook integration</div>
+      <div class="modal-field"><label>RECIPIENT</label><input class="form-input" value="subcontract.mgmt@sanitaryfirm.example" id="mail-to"></div>
+      <div class="modal-field">
+        <label>SUBJECT</label>
+        <select class="form-select" id="mail-konu"><option>Subcontract URGENT Risk Notice</option><option>Supplier Delay Alert</option><option>Weekly Subcontract Risk Summary</option><option>Escalation Notice — Top-Risk Supplier</option></select>
+      </div>
+      <div class="modal-actions">
+        <button class="rso-btn rso-btn-warn" onclick="closeModal('mail')" style="margin-bottom:0;padding:8px 16px">Cancel</button>
+        <button class="rso-btn rso-btn-primary" onclick="closeModal('mail');mailGonder()" style="margin-bottom:0;padding:8px 16px">📧 Send</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end main-center -->
+
+<!-- RIGHT SIDEBAR -->
+<aside class="sidebar-right" id="rightSidebar">
+  <div class="sb-section">
+    <div class="sb-label">Live Parameters</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="param-card">
+        <div class="param-name">USD/TRY</div>
+        <div class="param-val" id="rp-usd" style="color:var(--cyan);font-size:18px">—</div>
+        <div class="param-change neutral" id="rpc-usd">→ loading</div>
+      </div>
+      <div class="param-card">
+        <div class="param-name">EUR/TRY</div>
+        <div class="param-val" id="rp-eur" style="color:var(--svm);font-size:18px">—</div>
+        <div class="param-change neutral" id="rpc-eur">→ loading</div>
+      </div>
+      <div class="param-card">
+        <div class="param-name">DIESEL (₺/L)</div>
+        <div class="param-val" id="rp-motorin" style="color:var(--xgb);font-size:18px">—</div>
+        <div class="param-change neutral" id="rpc-motorin">→ fixed</div>
+      </div>
+    </div>
+    <div style="margin-top:6px;font-family:var(--mono);font-size:9px;color:var(--dim)" id="param-update">TCMB + EPDK</div>
+  </div>
+
+  <div class="sb-section">
+    <div class="sb-label">Active Model</div>
+    <div class="metric-grid">
+      <div class="metric-chip"><div class="metric-chip-val" id="m-f1" style="color:var(--xgb)">0.3160</div><div class="metric-chip-lbl" id="m-f1-lbl">MACRO F1</div></div>
+      <div class="metric-chip"><div class="metric-chip-val" id="m-std">±0.043</div><div class="metric-chip-lbl">STD (7 FOLDS)</div></div>
+      <div class="metric-chip"><div class="metric-chip-val" id="m-train">0.7363</div><div class="metric-chip-lbl">TRAIN F1</div></div>
+      <div class="metric-chip"><div class="metric-chip-val" id="m-gap">0.4203</div><div class="metric-chip-lbl">GAP</div></div>
+    </div>
+    <div style="margin-top:6px;font-family:var(--mono);font-size:9px;color:var(--dim)">batch-grouped k=7 CV · days in stock is not an input</div>
+  </div>
+
+  <div class="sb-section">
+    <div class="sb-label">Supplier Risk Ranking</div>
+    <div id="tedi-sira"></div>
+  </div>
+
+  <div class="sb-section">
+    <div class="sb-label">Risk Summary</div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><span style="font-family:var(--mono);font-size:10px;color:var(--red)">URGENT</span><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--red)" id="rs-acil">35</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><span style="font-family:var(--mono);font-size:10px;color:#c9356b">CRITICAL</span><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:#c9356b" id="rs-kritik">288</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><span style="font-family:var(--mono);font-size:10px;color:var(--yellow)">RISKY</span><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--yellow)" id="rs-riskli">333</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)"><span style="font-family:var(--mono);font-size:10px;color:#3f5fd6">WATCH</span><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:#3f5fd6" id="rs-izle">353</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0"><span style="font-family:var(--mono);font-size:10px;color:var(--green)">NORMAL</span><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--green)" id="rs-normal">733</span></div>
+    </div>
+  </div>
+</aside>
+
+</div><!-- end app -->
+
+<script src="sohbet.js"></script>
+<script>
+// ═══════════════════════════════════════
+// VERİ — ENM457/458 Tez Modelleri
+// ═══════════════════════════════════════
+// Varsayılan değerler: sızıntısız kurulumun (stok günü yok, parti bazlı k=7 CV) gerçek veri sonuçları.
+// Final rapor Tablo 4.1.1'deki 0.99 düzeyi değerler stok günü girdi olduğu için etiket kuralını yansıtıyordu.
+// "Şimdi Güncelle" ile fason_stok_ai.py çalıştırılınca gerçek çıktı bunların yerine geçer.
+const MODELLER = {
+  xgb: { isim:'XGBoost', etiket:'XGBoost', kisa:'XGB', renk:'#b8722a', f1:0.3160, std:0.043, train:0.7363, gap:0.4203, anomali:false },
+  rf:  { isim:'Random Forest', etiket:'Random Forest', kisa:'RF', renk:'#2f78c4', f1:0.3220, std:0.026, train:0.6805, gap:0.3585, anomali:false },
+  svm: { isim:'SVM', etiket:'SVM (linear, C=100)', kisa:'SVM', renk:'#8a5cc7', f1:0.2252, std:0.021, train:0.2662, gap:0.0410, anomali:false },
+  iforest: { isim:'Isolation Forest', etiket:'Isolation Forest', kisa:'IF', renk:'#1f9e74', f1:null, auc:0.2721, anomali:true },
+};
+// Risk dağılımı: fason_stok_raporu.xlsx, stok günü eşikleri (≤15 / 16–30 / 31–60 / 61–180 / >180)
+let DAGILIM = { acil:35, kritik:288, riskli:333, izle:353, normal:733 };
+let SIZINTI = { model:'Random Forest', sizintili_f1:0.9916, sizintisiz_f1:0.3220, delta:0.6696, taban_f1:0.1185 };
+
+
+let aktif = 'xgb';
+let messages = [];
+let isLoading = false;
+
+// ═══════════════════════════════════════
+// SAAT
+// ═══════════════════════════════════════
+function updateClock() { document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB'); }
+setInterval(updateClock, 1000); updateClock();
+
+// ═══════════════════════════════════════
+// TCMB KUR
+// ═══════════════════════════════════════
+let params = { usd:null, eur:null, motorin:67.37 };
+let prevParams = { ...params };
+
+function setParam(valId, chgId, val, chg) {
+  const ve = document.getElementById(valId);
+  const ce = document.getElementById(chgId);
+  if(ve) ve.textContent = val;
+  if(ce) { ce.textContent = chg.txt; ce.className = 'param-change ' + chg.cls; }
+}
+
+async function tcmbDovizCek() {
+  try {
+    const proxy = 'https://api.allorigins.win/get?url=';
+    const tcmbUrl = encodeURIComponent('https://tcmb.gov.tr/kurlar/today.xml');
+    const resp = await fetch(proxy + tcmbUrl, { signal: AbortSignal.timeout(8000) });
+    const data = await resp.json();
+    const xml  = new DOMParser().parseFromString(data.contents, 'text/xml');
+    const getKur = (kod) => {
+      const node = xml.querySelector(`Currency[Kod="${kod}"]`);
+      const val  = node?.querySelector('ForexSelling')?.textContent?.replace(',','.');
+      return val && !isNaN(parseFloat(val)) ? parseFloat(val) : null;
+    };
+    const usd = getKur('USD'); if(usd) params.usd = usd;
+    const eur = getKur('EUR'); if(eur) params.eur = eur;
+    log(`✓ TCMB: USD=${params.usd?.toFixed(2)} ₺ | EUR=${params.eur?.toFixed(2)} ₺`, 'ok');
+    return true;
+  } catch(e) {
+    try {
+      const r2 = await fetch('https://api.exchangerate-api.com/v4/latest/TRY', { signal: AbortSignal.timeout(6000) });
+      const d2 = await r2.json();
+      if(d2.rates?.USD) params.usd = parseFloat((1/d2.rates.USD).toFixed(2));
+      if(d2.rates?.EUR) params.eur = parseFloat((1/d2.rates.EUR).toFixed(2));
+      return true;
+    } catch(e2) { return false; }
+  }
+}
+
+function renderParams() {
+  const fmtN = (v) => v != null ? v.toFixed(2) : '—';
+  const chgFn = (cur, prv) => {
+    if(!prv || !cur) return { txt:'→ 0.00%', cls:'neutral' };
+    const p = (cur - prv) / prv * 100;
+    return { txt:(p>0.001?'↑ +':p<-0.001?'↓ ':'→ ')+Math.abs(p).toFixed(2)+'%', cls:p>0.001?'up':p<-0.001?'down':'neutral' };
+  };
+  setParam('rp-usd',     'rpc-usd',     fmtN(params.usd),     chgFn(params.usd,     prevParams.usd));
+  setParam('rp-eur',     'rpc-eur',     fmtN(params.eur),     chgFn(params.eur,     prevParams.eur));
+  setParam('rp-motorin', 'rpc-motorin', fmtN(params.motorin), chgFn(params.motorin, prevParams.motorin));
+  const el = document.getElementById('param-update');
+  if(el) el.textContent = 'TCMB — ' + new Date().toLocaleTimeString('en-GB');
+}
+
+async function updateParams() {
+  prevParams = { ...params };
+  await tcmbDovizCek();
+  renderParams();
+}
+updateParams();
+setInterval(updateParams, 5 * 60 * 1000);
+
+// ═══════════════════════════════════════
+// ALGORİTMA SEÇ
+// ═══════════════════════════════════════
+function selectAlgo(key, sessiz) {
+  aktif = key;
+  const m = MODELLER[key];
+
+  document.querySelectorAll('.algo-card').forEach(c => { c.classList.remove('active'); c.style.borderColor='transparent'; });
+  const card = document.getElementById('ac-'+key);
+  if(card) { card.classList.add('active'); card.style.borderColor = m.renk+'33'; }
+
+  const badge = document.getElementById('headerBadge');
+  badge.textContent = m.kisa;
+  badge.style.color = m.renk;
+  badge.style.borderColor = m.renk+'55';
+  badge.style.background = m.renk+'14';
+
+  const yaz = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+  document.getElementById('m-f1').style.color = m.renk;
+  if(m.anomali) {
+    yaz('m-f1', m.auc.toFixed(4)); yaz('m-f1-lbl', 'ROC-AUC (URGENT)'); yaz('m-std', '—'); yaz('m-train', '—'); yaz('m-gap', '—');
+  } else {
+    yaz('m-f1', m.f1.toFixed(4)); yaz('m-f1-lbl', 'MACRO F1'); yaz('m-std', '±' + m.std.toFixed(3));
+    yaz('m-train', m.train.toFixed(4)); yaz('m-gap', m.gap.toFixed(4));
+  }
+
+  const dname = document.getElementById('dash-algo-name');
+  if(dname) { dname.textContent = m.isim; dname.style.color = m.renk; }
+
+  ['acil','kritik','riskli','izle','normal'].forEach(k => {
+    const kpi = document.getElementById('kpi-'+k);
+    const rs  = document.getElementById('rs-'+k);
+    const deger = DAGILIM[k];
+    if(kpi) kpi.textContent = deger;
+    if(rs)  rs.textContent  = deger;
+  });
+
+  const info = m.anomali
+    ? `Algorithm: ${m.isim} — Anomaly detector | ROC-AUC: ${m.auc}`
+    : `Algorithm: ${m.etiket} — Macro F1: ${m.f1.toFixed(4)} | Gap: ${m.gap.toFixed(4)}`;
+  if(!sessiz) addSysMsg(info);
+}
+
+// ═══════════════════════════════════════
+// TAB SWITCH
+// ═══════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  const idx = ['chat','dashboard','rso','siparis'].indexOf(name);
+  if(idx >= 0) document.querySelectorAll('.nav-tab')[idx].classList.add('active');
+  document.getElementById('rightSidebar').style.display = name==='chat' ? 'flex' : 'none';
+  document.getElementById('sidebarLeft').style.display  = name==='chat' ? 'flex' : 'none';
+}
+
+// ═══════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════
+function sistemPrompt() {
+  const m = MODELLER[aktif];
+  const satir = v => v.anomali
+    ? `  • ${v.isim}: unsupervised anomaly detector — ROC-AUC=${v.auc} (URGENT as the positive class)`
+    : `  • ${v.etiket}: Macro F1=${v.f1.toFixed(4)} ±${v.std.toFixed(3)}, Train F1=${v.train.toFixed(4)}, Gap=${v.gap.toFixed(4)}`;
+  const diger = Object.entries(MODELLER).filter(([k])=>k!==aktif).map(([,v])=>satir(v)).join('\n');
+  const toplam = CANLI ? CANLI.toplam.toLocaleString('en-US') : '1,742';
+
+  return `You are the Sanitary Firm Subcontract Stock Risk Agent, developed as part of the ENM457/458 bachelor's thesis.
+Task: supplier risk analysis for subcontract production, stock ageing detection and escalation management.
+
+Thesis: "Dynamic Supply Chain with Multi-Layer Artificial Intelligence and RPA"
+Dataset: ${toplam} subcontract stock records · 5 classes · batch-grouped k=7 cross-validation${CANLI && CANLI.mock ? ' · WARNING: synthetic demo data' : ''}
+Risk classes by days in stock: NORMAL ≤15, WATCH 16–30, RISKY 31–60, CRITICAL 61–180, URGENT >180 days.
+The operational risk class and the action come from the days-in-stock thresholds (a rule). The ML models are evaluated in a leakage-free setup: days in stock and its derivatives are NOT inputs. Features (8): quantity, remaining capacity in months, units sold, segment code, supplier mean/median/maximum days in stock, supplier risk score. In this setup Macro F1 is low (≈0.2–0.3; baseline ${SIZINTI.taban_f1}); the ≈0.99 seen when days in stock is an input is just the labelling rule being re-learned (${SIZINTI.sizintili_f1}). Say this openly if asked; do not present the model as better than it is.
+Supplier statistics are computed only from the training part of each CV fold (leakage safeguard). Class imbalance is handled with class_weight=balanced / sample_weight.
+
+ACTIVE ALGORITHM:
+${satir(m)}
+
+OTHER ALGORITHMS:
+${diger}
+Final model: XGBoost.
+
+RISK DISTRIBUTION:
+  URGENT: ${DAGILIM.acil} records — ACT NOW
+  CRITICAL: ${DAGILIM.kritik} records — intervene within 24 hours
+  RISKY: ${DAGILIM.riskli} records — weekly follow-up
+  WATCH: ${DAGILIM.izle} records — monthly check
+  NORMAL: ${DAGILIM.normal} records — routine monitoring
+
+${veriPromptBolumu()}
+
+RPA: Pull Subcontract Stock Report, Update Supplier Data, Ageing Report, Supplier Escalation, Create Subcontract Report, Send Alert E-mail
+
+Response rules: always answer in English, whatever language the question is in. Give concrete numbers, recommend actions using the status words URGENT / CRITICAL / RISKY / WATCH / NORMAL, and be concise. Refer to suppliers and materials only by the identifiers given above (TEDARIKCI_nn, URUN_nnnn). Use Markdown: short headings, bullet lists, and tables for tabular data.`;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text  = input.value.trim();
+  if(!text || isLoading) return;
+
+  const welcome = document.getElementById('welcome');
+  if(welcome) welcome.style.display = 'none';
+
+  addMsg('user', text);
+  messages.push({ role:'user', content:text });
+  input.value = ''; input.style.height = 'auto';
+
+  const tid = 'think-' + Date.now();
+  addThinking(tid);
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  try {
+    const resp = await fetch('http://localhost:5001/v1/messages', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model:'claude-sonnet-5-5', max_tokens:1000, system:sistemPrompt(), messages:messages.slice(-12) })
+    });
+    if(!resp.ok) { const err = await resp.json(); throw new Error(err.error?.message || 'Server error: '+resp.status); }
+    const data  = await resp.json();
+    if(data.error) throw new Error(data.error.message);
+    const reply = data.content?.map(b=>b.text||'').join('') || 'No response received.';
+    removeThinking(tid);
+    messages.push({ role:'assistant', content:reply });
+    addMsg('agent', reply);
+  } catch(e) {
+    removeThinking(tid);
+    addMsg('agent', '⚠ Error: ' + e.message + '\n\nIs the proxy server running? (python proxy.py → localhost:5001)');
+  }
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function sendQ(text) { switchTab('chat'); document.getElementById('chatInput').value=text; sendMessage(); }
+
+function addMsg(role, text) {
+  const area = document.getElementById('chatArea');
+  const div  = document.createElement('div');
+  div.className = 'msg '+role;
+  const av  = document.createElement('div'); av.className='msg-av';
+  const bub = document.createElement('div'); bub.className='msg-bubble';
+  if(role==='agent') {
+    const m = MODELLER[aktif];
+    av.textContent='🏭'; av.style.background=`linear-gradient(135deg,${m.renk}22,${m.renk}0a)`; av.style.border=`1px solid ${m.renk}33`;
+    bub.innerHTML=`<div class="msg-model-tag" style="color:${m.renk};border-color:${m.renk}33;background:${m.renk}0f"><span style="width:6px;height:6px;border-radius:50%;background:${m.renk};display:inline-block"></span> ${m.isim}</div>`+fmt(text);
+  } else { av.textContent='YOU'; bub.textContent=text; }
+  div.appendChild(av); div.appendChild(bub);
+  area.appendChild(div); area.scrollTop=area.scrollHeight;
+}
+
+// Yanıtın markdown'ı (başlık, liste, tablo) sohbet.js içindeki mdRender ile HTML'e çevrilir
+function fmt(text) { return mdRender(text); }
+
+function addThinking(id) {
+  const area=document.getElementById('chatArea'); const m=MODELLER[aktif];
+  const div=document.createElement('div'); div.className='msg agent'; div.id=id;
+  div.innerHTML=`<div class="msg-av" style="background:linear-gradient(135deg,${m.renk}22,${m.renk}0a);border:1px solid ${m.renk}33">🏭</div><div class="thinking"><span style="font-size:10px">${m.isim} is analysing</span><div class="dots"><span></span><span></span><span></span></div></div>`;
+  area.appendChild(div); area.scrollTop=area.scrollHeight;
+}
+function removeThinking(id) { const el=document.getElementById(id); if(el) el.remove(); }
+function addSysMsg(text) {
+  const area=document.getElementById('chatArea');
+  const div=document.createElement('div'); div.className='sys-note';
+  div.innerHTML=`<span>${text}</span>`;
+  area.appendChild(div); area.scrollTop=area.scrollHeight;
+}
+
+// ═══════════════════════════════════════
+// RSO
+// ═══════════════════════════════════════
+function log(text, type='info') {
+  const area=document.getElementById('logArea');
+  const now=new Date().toLocaleTimeString('en-GB');
+  const entry=document.createElement('div'); entry.className='log-entry';
+  entry.innerHTML=`<span class="log-time">${now}</span><span class="log-${type}">${text}</span>`;
+  area.appendChild(entry); area.scrollTop=area.scrollHeight;
+  const rl=document.getElementById('recentRsoLog');
+  if(rl) {
+    const re=document.createElement('div');
+    re.style.cssText='padding:4px 0;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:9px';
+    re.innerHTML=`<span style="color:var(--dim)">${now}</span> <span style="color:${type==='ok'?'var(--green)':type==='warn'?'var(--orange)':type==='err'?'var(--red)':'var(--cyan)'}">${text.substring(0,50)}</span>`;
+    if(rl.firstElementChild && rl.firstElementChild.dataset.empty) rl.innerHTML="";
+    rl.insertBefore(re, rl.firstChild);
+  }
+}
+
+function progress(label, duration=3000) {
+  const wrap=document.getElementById('progressWrap'); const fill=document.getElementById('progressFill');
+  const lbl=document.getElementById('progressLabel'); const pct=document.getElementById('progressPct');
+  wrap.style.display='block'; fill.style.width='0%'; lbl.textContent=label;
+  let p=0;
+  const interval=setInterval(()=>{
+    p+=Math.random()*15;
+    if(p>=100){p=100;clearInterval(interval);setTimeout(()=>{wrap.style.display='none'},1500);}
+    fill.style.width=p+'%'; pct.textContent=Math.round(p)+'%';
+  }, duration/20);
+}
+
+// Simülasyon log verileri (UiPath yoksa kullanılır)
+const RSO_SIM = {
+  fason_cek:    { label:"Pulling subcontract stock report from SAP", logs:[['ℹ Opening SAP subcontracting module...','info'],['ℹ Reading contracted manufacturer list (6 suppliers)...','info'],['✓ 1,742 subcontract records received','ok'],['⚠ 35 URGENT, 288 CRITICAL records detected!','warn'],['✓ XGBoost risk analysis completed.','ok']], toast:{msg:'Subcontract report pulled — 35 URGENT records!', type:'warn'}},
+  tedi_guncelle:{ label:'Updating supplier data', logs:[['ℹ Connecting to the supplier portal...','info'],['ℹ Reading 6 supplier records...','info'],['ℹ Processing supplier data...','info'],['✓ Supplier data updated.','ok']], toast:{msg:'Supplier data updated!', type:'info'}},
+  yaslanma_cek: { label:"Pulling ageing report from SAP", logs:[['ℹ Generating SAP ageing report...','info'],['ℹ Running ageing analysis...','info'],['ℹ Running AI risk assessment...','info'],['✓ Ageing report ready.','ok']], toast:{msg:'Ageing report ready!', type:'warn'}},
+  eskalat:      { label:'Starting supplier escalation', logs:[['ℹ Preparing escalation notices...','info'],['ℹ Notifying the {T1} manager...','info'],['✓ {T1} escalation completed ({N1} URGENT)','ok'],['ℹ Notifying the {T2} manager...','info'],['✓ Escalation completed. A reply is expected within 4 hours.','ok']], toast:{msg:'Escalation notices sent!', type:'warn'}},
+  rapor:        { label:'Creating subcontract report', logs:[['ℹ Pulling SAP data...','info'],['ℹ XGBoost analysis started...','info'],['✓ Risk distribution calculated (35 URGENT, 288 CRITICAL)','ok'],['ℹ Creating PDF report...','info'],['✓ Subcontract report ready. Sent by e-mail.','ok']], toast:{msg:'Subcontract report created!', type:'success'}},
+  mail:         { label:'Sending alert e-mail', logs:[['ℹ Connecting to the mail server...','info'],['ℹ Preparing recipients...','info'],['✓ Alert e-mail sent.','ok']], toast:{msg:'Alert e-mail sent!', type:'success'}},
+};
+
+function rsoTetikle(tip) {
+  const sim = RSO_SIM[tip];
+  if (!sim) return;
+
+  progress(sim.label, 4000);
+
+  // Önce gerçek API'yi dene (proxy çalışıyorsa)
+  fetch('http://localhost:5001/api/rso/tetikle', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({process: tip}),
+    signal: AbortSignal.timeout(3000)
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.durum === 'baslatildi') {
+      // Gerçek UiPath çalıştı
+      log(`ℹ UiPath → ${data.process} started (Job: ${data.job_id})`, 'info');
+      _rsoJobPoll(data.job_id);
+    } else if (data.durum === 'uipath_yok') {
+      log('⚠ UiPath is not installed — running in simulation mode.', 'warn');
+      _rsoSim(sim);
+    } else if (data.durum === 'process_yok') {
+      log(`⚠ Process file not found — running in simulation mode.`, 'warn');
+      log(`ℹ Expected location: rso_processes/${RSO_PROCESS_MAP_JS[tip]}/Main.xaml`, 'info');
+      _rsoSim(sim);
+    } else {
+      log(`⚠ RPA response: ${data.msg || data.durum}`, 'warn');
+      _rsoSim(sim);
+    }
+  })
+  .catch(() => {
+    // Proxy çalışmıyor — simülasyon
+    _rsoSim(sim);
+  });
+}
+
+const RSO_PROCESS_MAP_JS = {
+  fason_cek:'FasonStokRaporuCek', tedi_guncelle:'TedarikciGuncelle',
+  yaslanma_cek:'YaslanmaRaporuCek', eskalat:'TedarikciEskalayon',
+  rapor:'FasonRaporOlustur', mail:'UyariMailGonder'
+};
+
+function _rsoSim(sim) {
+  let delay = 400;
+  const [t1, t2] = tediListe();
+  const doldur = x => x.replace(/\{T1\}/g, t1 ? t1.ad : '—').replace(/\{N1\}/g, t1 && t1.acil != null ? t1.acil : '—').replace(/\{T2\}/g, t2 ? t2.ad : '—');
+  sim.logs.forEach(([msg, type]) => { setTimeout(()=>log(doldur(msg),type), delay); delay+=600; });
+  setTimeout(()=>toast(sim.toast.msg, sim.toast.type), delay+200);
+}
+
+function _rsoJobPoll(jobId) {
+  // 2sn'de bir job durumunu sorgula
+  const interval = setInterval(() => {
+    fetch(`http://localhost:5001/api/rso/job/${jobId}`)
+      .then(r => r.json())
+      .then(job => {
+        if (job.durum === 'tamamlandi') {
+          clearInterval(interval);
+          log(`✓ UiPath job completed: ${jobId}`, 'ok');
+          toast('UiPath process completed successfully!', 'success');
+        } else if (job.durum === 'hata') {
+          clearInterval(interval);
+          log(`✗ UiPath job error: ${job.cikti || ''}`, 'err');
+          toast('The UiPath process failed.', 'error');
+        } else if (job.durum === 'zaman_asimi') {
+          clearInterval(interval);
+          log('⚠ The UiPath process timed out (120 s).', 'warn');
+        }
+      })
+      .catch(() => clearInterval(interval));
+  }, 2000);
+  // 3dk sonra polling durdur
+  setTimeout(() => clearInterval(interval), 180000);
+}
+
+function openModal(id)  { document.getElementById('modal-'+id).classList.add('open'); }
+function closeModal(id) { document.getElementById('modal-'+id).classList.remove('open'); }
+
+function mailGonder() {
+  const to=document.getElementById('mail-to').value;
+  const konu=document.getElementById('mail-konu').value;
+  log(`ℹ Preparing e-mail: "${konu}" → ${to}`,'info');
+  setTimeout(()=>{ log(`✓ E-mail sent: "${konu}" → ${to}`,'ok'); toast('E-mail sent successfully!','success'); }, 1500);
+}
+
+// ═══════════════════════════════════════
+// CANLI ANALİZ — proxy.py /api/fason-analiz
+// ═══════════════════════════════════════
+const API = 'http://localhost:5001';
+let CANLI = null;   // null → sayfadaki statik tez sonuçları gösterilir
+
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function veriPromptBolumu() {
+  const t = tediListe().map((x,i)=>`${i+1}. ${x.ad}: risk score=${x.risk_skoru} — ${x.acil ?? '?'} URGENT, ${x.kritik ?? '?'} CRITICAL, avg. ${x.ort_stok_gun ?? '?'} days in stock`).join('\n');
+  const k = kritikListe().slice(0,5).map((x,i)=>`${i+1}. ${x.tedarikci} — ${x.malzeme}: ${x.stok_gun} days in stock, ${x.miktar} ${x.birim}`).join('\n');
+  const kaynak = CANLI ? ` (${CANLI.model} output, ${CANLI.kaynak})` : '';
+  return `SUPPLIER RISK RANKING${kaynak}:\n${t}\n\nMOST CRITICAL CASES (supplier — material):\n${k || '—'}`;
+}
+
+function renderModeller() {
+  const satir = (m, genislik, etiket, renkli) => `<div class="model-comp-row"><span class="model-comp-name" style="color:${m.renk}">${m.isim}</span><div class="model-comp-track"><div class="model-comp-fill" style="width:${genislik}%;background:${m.renk}"></div></div><span class="model-comp-val"${renkli?` style="color:${m.renk}"`:''}>${etiket}</span></div>`;
+  const sirali = Object.values(MODELLER).filter(m=>!m.anomali).sort((a,b)=>b.f1-a.f1);
+  const ifo = MODELLER.iforest;
+  document.getElementById('mc-f1').innerHTML = '<div class="card-title">Model Comparison — Macro F1 / AUC</div>'
+    + sirali.map(m=>satir(m, m.f1*100, 'F1: '+m.f1.toFixed(4))).join('') + satir(ifo, ifo.auc*100, 'AUC: '+ifo.auc.toFixed(3), true)
+    + '<div style="margin-top:10px;font-family:var(--mono);font-size:9px;color:var(--dim)">* Isolation Forest is an unsupervised anomaly detector — evaluated with ROC-AUC (URGENT as the positive class)</div>';
+  document.getElementById('mc-sizinti').innerHTML = `<div class="card-title">Data Leakage Comparison — ${SIZINTI.model}</div>
+    <div class="model-comp-row"><span class="model-comp-name" style="width:auto;flex:1">Days in stock as input (setup in the report)</span><span class="model-comp-val" style="width:auto;color:var(--yellow)">${SIZINTI.sizintili_f1.toFixed(4)}</span></div>
+    <div class="model-comp-row"><span class="model-comp-name" style="width:auto;flex:1">Leakage-free (no days in stock, batch-grouped)</span><span class="model-comp-val" style="width:auto;color:var(--green)">${SIZINTI.sizintisiz_f1.toFixed(4)}</span></div>
+    <div class="model-comp-row"><span class="model-comp-name" style="width:auto;flex:1">Baseline (always the most frequent class)</span><span class="model-comp-val" style="width:auto;color:var(--bright)">${SIZINTI.taban_f1.toFixed(4)}</span></div>
+    <div style="margin-top:10px;font-family:var(--mono);font-size:9px;color:var(--dim);line-height:1.7">The risk label is derived from days-in-stock thresholds; when days in stock is an input the model simply re-learns that rule. Reported results are from the leakage-free setup. The operational risk class is set by the rule.</div>`;
+  const konf = { xgb:'n_estimators=200, max_depth=6, learning_rate=0.10', rf:'n_estimators=200, max_depth=10, min_samples_leaf=3', svm:'kernel=linear, C=100' };
+  document.getElementById('model-tbody').innerHTML = sirali.map((m,i)=>{
+    const k = Object.keys(MODELLER).find(x=>MODELLER[x]===m);
+    return `<tr${i===0?' style="background:rgba(184,114,42,.05)"':''}><td style="color:${m.renk}">${m.etiket}${i===0?' ★':''}</td><td style="color:var(--bright)">${m.f1.toFixed(4)}</td><td>${m.std.toFixed(3)}</td><td>${m.train.toFixed(4)}</td><td>${m.gap.toFixed(4)}</td><td style="color:var(--dim)">${konf[k]||''}</td></tr>`; }).join('');
+  Object.entries(MODELLER).forEach(([k,m]) => {
+    const st = document.querySelector(`#ac-${k} .algo-stats`);
+    if(st) st.innerHTML = m.anomali
+      ? `<span class="algo-stat">Type:<b>Anomaly</b></span><span class="algo-stat">AUC:<b>${m.auc.toFixed(3)}</b></span>`
+      : `<span class="algo-stat">F1:<b>${m.f1.toFixed(4)}</b></span><span class="algo-stat">Gap:<b>${m.gap.toFixed(4)}</b></span>`;
+  });
+}
+
+function renderTediSira(liste) {
+  const renk = s => s>=0.7 ? 'var(--red)' : s>=0.45 ? 'var(--yellow)' : 'var(--green)';
+  document.getElementById('tedi-sira').innerHTML = liste.map((t,i)=>
+    `<div class="tedi-row"${i===liste.length-1?' style="border-bottom:none"':''}><span class="tedi-name" style="color:${renk(t.risk_skoru)}">${esc(t.ad)}</span><div class="tedi-score-bar"><div class="tedi-score-fill" style="width:${t.risk_skoru*100}%;background:${renk(t.risk_skoru)}"></div></div><span class="tedi-score-val" style="color:${renk(t.risk_skoru)}">${Number(t.risk_skoru).toFixed(2)}</span></div>`).join('');
+}
+// Varsayılan liste: gerçek veri sonuçları, adlar takma adla (gizlilik.py sözlüğündeki karşılıkları).
+// Sunucu çalışıyorsa /api/fason-analiz çıktısı bunların yerine geçer.
+const TEDI_VARSAYILAN = [
+  { ad:'TEDARIKCI_04', risk_skoru:0.85, acil:32, kritik:24,  ort_stok_gun:36.1 },
+  { ad:'TEDARIKCI_03', risk_skoru:0.78, acil:3,  kritik:166, ort_stok_gun:51.6 },
+  { ad:'TEDARIKCI_06', risk_skoru:0.59, acil:0,  kritik:75,  ort_stok_gun:42.4 },
+  { ad:'TEDARIKCI_02', risk_skoru:0.39, acil:0,  kritik:12,  ort_stok_gun:25.4 },
+  { ad:'TEDARIKCI_01', risk_skoru:0.37, acil:0,  kritik:8,   ort_stok_gun:21.2 },
+  { ad:'TEDARIKCI_05', risk_skoru:0.28, acil:0,  kritik:3,   ort_stok_gun:20.0 },
+];
+const KRITIK_VARSAYILAN = [
+  { tedarikci:'TEDARIKCI_04', malzeme:'URUN_1142', stok_gun:392, miktar:878,  birim:'m²', risk:'ACİL', aksiyon:'Get finance approval for a scrap-or-return decision; set a stock block in SAP' },
+  { tedarikci:'TEDARIKCI_04', malzeme:'URUN_1144', stok_gun:389, miktar:2002, birim:'m²', risk:'ACİL', aksiyon:'Get finance approval for a scrap-or-return decision; set a stock block in SAP' },
+  { tedarikci:'TEDARIKCI_04', malzeme:'URUN_6826', stok_gun:333, miktar:61,   birim:'m²', risk:'ACİL', aksiyon:'Get finance approval for a scrap-or-return decision; set a stock block in SAP' },
+];
+// Risk skoruna göre azalan sıralı tedarikçi listesi ve en kritik kayıtlar (canlı analiz varsa o, yoksa varsayılan)
+const tediListe   = () => [...(CANLI && CANLI.tedarikci.length ? CANLI.tedarikci : TEDI_VARSAYILAN)].sort((a,b)=>b.risk_skoru-a.risk_skoru);
+const kritikListe = () => CANLI ? CANLI.kritik : KRITIK_VARSAYILAN;
+const enRiskliTedi = () => (tediListe()[0] || { ad:'the top-risk supplier' }).ad;
+
+function renderTablolar() {
+  const liste = tediListe(), kritik = kritikListe();
+  const rozet = s => s>=0.7 ? 'b-red' : s>=0.45 ? 'b-yellow' : 'b-green';
+  document.getElementById('tedi-tbody').innerHTML = liste.map(t =>
+    `<tr><td${t.risk_skoru>=0.7?' style="color:var(--orange)"':''}>${esc(t.ad)}</td><td style="color:${t.acil?'var(--red)':'var(--dim)'}">${t.acil ?? '—'}</td><td style="color:${t.kritik?'#c9356b':'var(--dim)'}">${t.kritik ?? '—'}</td><td style="color:var(--text)">${t.ort_stok_gun ?? '—'}</td><td><span class="badge ${rozet(t.risk_skoru)}">${Number(t.risk_skoru).toFixed(2)}</span></td></tr>`).join('');
+  renderTediSira(liste);
+  document.getElementById('kritik-tbody').innerHTML = kritik.length
+    ? kritik.map((r,i) => `<tr><td>${i+1}</td><td style="color:var(--orange)">${esc(r.tedarikci)}</td><td style="font-size:10px">${esc(r.malzeme)}</td><td style="color:var(--red)">${Number(r.stok_gun).toLocaleString('en-US')} days</td><td style="color:var(--text)">${Number(r.miktar).toLocaleString('en-US')} ${esc(r.birim)}</td><td><span class="badge b-red">${esc(enLabel(r.risk))}</span></td><td style="color:var(--dim);font-size:9px">${esc(r.aksiyon)}</td></tr>`).join('')
+    : '<tr><td colspan="7" style="text-align:center;color:var(--dim);padding:20px;font-family:var(--mono)">No URGENT records</td></tr>';
+  // tedarikçi seçim kutuları ve eskalasyon penceresi
+  const secenek = liste.map(t => `<option>${esc(t.ad)}</option>`).join('');
+  document.getElementById('at-tedi').innerHTML = secenek;
+  document.getElementById('fs-tedi').innerHTML = '<option>AI Recommendation (Risk-Based)</option>' + secenek;
+  const acil = liste.filter(t => t.acil > 0);
+  document.getElementById('esk-tedi').innerHTML = acil.map((t,i) =>
+    `• <b>${esc(t.ad)}</b>: ${t.acil} URGENT records — ${i===0 ? 'senior management notice' : 'supplier manager notice'}<br>`).join('');
+}
+
+function analizUygula(d) {
+  if(!d || d.error || !d.risk_dagilim) { if(d && d.error) log('✗ Analysis error: ' + d.error, 'err'); return false; }
+  const rd = d.risk_dagilim, meta = d.meta || {};
+  DAGILIM = { acil:rd['ACİL']||0, kritik:rd['KRİTİK']||0, riskli:rd['RİSKLİ']||0, izle:rd['İZLE']||0, normal:rd['NORMAL']||0 };
+  CANLI = { toplam: meta.toplam_kayit || 0, mock: !!meta.is_mock, kaynak: enLabel(meta.veri_kaynagi || '?'),
+            model: meta.kullanilan_model || '?', tedarikci: d.tedarikci_ozet || [], kritik: d.kritik_kayitlar || [] };
+
+  (d.model_karsilastirma || []).forEach(x => {
+    const m = MODELLER[x.key]; if(!m) return;
+    if(x.anomali) m.auc = x.auc;
+    else Object.assign(m, { f1:x.f1, std:x.f1_std, train:x.train_f1, gap:x.gap });
+  });
+  if(d.veri_sizintisi && d.veri_sizintisi.sizintisiz_f1 != null) SIZINTI = d.veri_sizintisi;
+  renderModeller();
+  document.getElementById('model-kaynak').textContent = `fason_stok_ai.py output · ${meta.analiz_tarihi||''}`;
+
+  // risk dağılımı
+  const top = CANLI.toplam || 1;
+  Object.entries(DAGILIM).forEach(([k,v]) => {
+    const bar = document.getElementById('rb-'+k); if(!bar) return;
+    const yuzde = (v/top*100).toFixed(2);
+    bar.style.width = yuzde+'%'; bar.textContent = v.toLocaleString('en-US');
+    const say = bar.parentElement.nextElementSibling; if(say) say.textContent = yuzde+'%';
+  });
+  document.getElementById('dash-toplam-kayit').textContent = CANLI.toplam.toLocaleString('en-US');
+  const kay = document.getElementById('dash-kaynak');
+  kay.textContent = `(${CANLI.toplam.toLocaleString('en-US')} records · ${CANLI.kaynak} · ${CANLI.model} prediction · ${meta.analiz_tarihi||''})`;
+  kay.style.color = CANLI.mock ? 'var(--yellow)' : 'var(--green)';
+
+  renderTablolar();     // tedarikçi tablosu, sırası, en kritik kayıtlar, seçim kutuları
+
+  selectAlgo(aktif, true);
+  return true;
+}
+
+// Anlık risk tahmini (/api/fason-tahmin)
+async function anlikTahmin() {
+  const govde = { tedarikci: document.getElementById('at-tedi').value, stok_gun: document.getElementById('at-gun').value,
+                  miktar: document.getElementById('at-miktar').value };
+  const kutu = document.getElementById('at-sonuc');
+  if(govde.stok_gun === '' || govde.miktar === '') { toast('Days in stock and quantity are required!', 'error'); return; }
+  try {
+    const d = await (await fetch(API + '/api/fason-tahmin', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(govde), signal: AbortSignal.timeout(8000) })).json();
+    if(d.error) throw new Error(d.error);
+    const sinif = { 'ACİL':'b-red', 'KRİTİK':'b-orange', 'RİSKLİ':'b-yellow', 'İZLE':'b-blue', 'NORMAL':'b-green' }[d.risk] || 'b-blue';
+    kutu.innerHTML = `<div style="margin-bottom:6px"><span class="badge ${sinif}">${esc(enLabel(d.risk))}</span> &nbsp;<span style="color:var(--dim)">(by days-in-stock thresholds)</span></div><div>${esc(d.aksiyon)}</div>`
+      + (d.ml ? `<div style="margin-top:6px;color:var(--dim)">${esc(d.ml.model)} prediction (without seeing days in stock): <b>${esc(enLabel(d.ml.risk))}</b> · probability ${(d.ml.guven*100).toFixed(1)}%</div>`
+              : `<div style="margin-top:6px;color:var(--dim)">Run the analysis first to get a model prediction.</div>`);
+    log(`✓ Instant prediction: ${govde.tedarikci}, ${govde.stok_gun} days, ${govde.miktar} m² → ${enLabel(d.risk)}`, 'ok');
+  } catch(e) { kutu.textContent = 'Could not get a prediction: ' + e.message + ' (is python proxy.py running?)'; }
+}
+
+async function analizYukle(sessiz=false) {
+  try {
+    const r = await fetch(API + '/api/fason-analiz', { signal: AbortSignal.timeout(5000) });
+    if(!r.ok) return false;
+    const ok = analizUygula(await r.json());
+    if(ok && !sessiz) {
+      log(`✓ Analysis loaded: ${CANLI.toplam} records · ${CANLI.kaynak}`, 'ok');
+      if(CANLI.mock) log('⚠ Real Excel file not found — results are from synthetic demo data.', 'warn');
+    }
+    return ok;
+  } catch(e) { return false; }
+}
+
+async function veriYenile() {
+  const sik = document.getElementById('tarama-sikligi')?.value || '—';
+  log(`ℹ Starting data refresh (${sik})...`, 'info');
+  try {
+    const r = await fetch(API + '/api/fason-analiz/run', { method:'POST', signal: AbortSignal.timeout(5000) });
+    const d = await r.json();
+    if(d.status === 'hata') { log('✗ ' + d.msg, 'err'); toast('Model could not be loaded — check the proxy console.', 'error'); return; }
+    log('ℹ ' + d.msg, 'info');
+  } catch(e) {
+    log('⚠ Proxy server not found (python proxy.py). Showing the static thesis results.', 'warn');
+    toast('No connection to the local server. Using static data.', 'warn');
+    return;
+  }
+  progress('Running model analysis (XGBoost · SVM · RF · IF)...', 12000);
+  const bas = Date.now();
+  const bekle = setInterval(async () => {
+    try {
+      const d = await (await fetch(API + '/api/fason-analiz/durum')).json();
+      if(!d.calisiyor && d.cache_var) {
+        clearInterval(bekle);
+        if(await analizYukle()) toast(CANLI.mock ? 'Analysis completed (synthetic demo data)' : 'Analysis completed!', CANLI.mock ? 'warn' : 'success');
+        else toast('The analysis finished with an error — see the activity log.', 'error');
+      } else if(Date.now() - bas > 300000) { clearInterval(bekle); log('⚠ The analysis did not finish within 5 minutes.', 'warn'); }
+    } catch(e) { clearInterval(bekle); log('⚠ Lost connection to the proxy.', 'warn'); }
+  }, 2000);
+}
+
+async function uipathDurum() {
+  const el = document.getElementById('st-uipath'); if(!el) return;
+  try {
+    const d = await (await fetch(API + '/api/rso/durum', { signal: AbortSignal.timeout(4000) })).json();
+    el.textContent = d.uipath_kurulu ? 'INSTALLED' : 'NOT FOUND · SIMULATION';
+    el.style.color = d.uipath_kurulu ? 'var(--green)' : 'var(--yellow)';
+  } catch(e) { el.textContent = 'NO PROXY'; }
+}
+
+// ═══════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════
+function toast(msg, type='info') {
+  const container=document.getElementById('toastContainer');
+  const t=document.createElement('div'); t.className=`toast toast-${type}`;
+  t.innerHTML=`<span>${type==='success'?'✓':type==='error'?'✗':type==='warn'?'⚠':'ℹ'}</span><span>${msg}</span>`;
+  container.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 3500);
+}
+
+// ═══════════════════════════════════════
+// SİPARİŞ
+// ═══════════════════════════════════════
+let fasonEmirleri = [];
+let emirNo = 3000;
+
+function fasonEmriOlustur() {
+  const urun=document.getElementById('fs-urun').value.trim();
+  const miktar=document.getElementById('fs-miktar').value;
+  const tedi=document.getElementById('fs-tedi').value;
+  const tarih=document.getElementById('fs-tarih').value;
+  const oncelik=document.getElementById('fs-oncelik').value;
+  if(!urun||!miktar) { toast('Product and quantity are required!','error'); return; }
+  const no='FE-'+(++emirNo);
+  const enDusuk=tediListe().slice(-1)[0].ad;
+  const secilenTedi=tedi==='AI Recommendation (Risk-Based)' ? enDusuk+' (AI Recommendation)' : tedi;
+  fasonEmirleri.push({no,urun,miktar,tedi:secilenTedi,tarih,oncelik,durum:'Sent'});
+  renderFasonEmirleri();
+  log(`✓ Subcontract order: ${no} — ${urun} ${miktar} m² / ${secilenTedi}`,'ok');
+  toast(`Subcontract order ${no} sent to SAP!`,'success');
+  document.getElementById('fs-urun').value=''; document.getElementById('fs-miktar').value='';
+}
+
+function aiFasonOner() {
+  toast('Evaluating by supplier risk scores...','info');
+  setTimeout(()=>{
+    const liste = tediListe().reverse();
+    const sinif = s => s>=0.7 ? {risk:'Very High',oncelik:'AVOID',renk:'var(--red)'} : s>=0.45 ? {risk:'High',oncelik:'CAUTION',renk:'var(--yellow)'}
+                     : s>=0.33 ? {risk:'Low',oncelik:'RECOMMENDED',renk:'var(--green)'} : {risk:'Very Low',oncelik:'OPTIMAL',renk:'var(--cyan)'};
+    document.getElementById('fason-oneriler').innerHTML = '<div style="display:flex;flex-direction:column;gap:6px">' + liste.map(t=>{ const o = sinif(t.risk_skoru);
+      return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--s2);border-radius:6px;border:1px solid var(--border)"><div><div style="font-family:var(--mono);font-size:11px;color:${o.renk}">${esc(t.ad)}</div><div style="font-family:var(--mono);font-size:9px;color:var(--dim)">Risk score: ${Number(t.risk_skoru).toFixed(2)} | Risk: ${o.risk}${t.ort_stok_gun!=null?` | Avg. ${t.ort_stok_gun} days in stock`:''}</div></div><span style="font-family:var(--mono);font-size:9px;padding:2px 7px;border:1px solid;border-radius:4px;color:${o.renk}">${o.oncelik}</span></div>`; }).join('') + '</div>';
+    toast('Supplier recommendations ready!','success');
+  }, 1200);
+}
+function aiTarama() { toast('XGBoost auto-scan started...','info'); setTimeout(()=>aiFasonOner(), 2200); }
+
+function renderFasonEmirleri() {
+  const tbody=document.getElementById('fason-tbody');
+  if(!fasonEmirleri.length) { tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--dim);padding:20px;font-family:var(--mono)">No orders yet</td></tr>'; return; }
+  tbody.innerHTML=fasonEmirleri.map(e=>`<tr><td style="color:var(--xgb)">${e.no}</td><td>${e.urun}</td><td>${Number(e.miktar).toLocaleString('en-US')} m²</td><td>${e.tedi}</td><td style="color:var(--dim)">${e.tarih||'—'}</td><td><span class="badge b-green">${e.durum}</span></td><td><button onclick="emirIptal('${e.no}')" style="padding:2px 7px;background:rgba(214,40,69,.1);border:1px solid rgba(214,40,69,.2);border-radius:4px;color:var(--red);font-family:var(--mono);font-size:9px;cursor:pointer">Cancel</button></td></tr>`).join('');
+}
+function emirIptal(no) {
+  fasonEmirleri=fasonEmirleri.filter(e=>e.no!==no);
+  renderFasonEmirleri();
+  log(`⚠ Subcontract order cancelled: ${no}`,'warn');
+  toast(`Subcontract order ${no} cancelled.`,'warn');
+}
+
+// ═══════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════
+function handleKey(e) { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} }
+function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; }
+
+const fsEl=document.getElementById('fs-tarih');
+if(fsEl) fsEl.value=new Date(Date.now()+14*86400000).toISOString().split('T')[0];
+
+window.addEventListener('load', () => {
+  const logArea=document.getElementById('logArea');
+  const now=new Date().toLocaleTimeString('en-GB');
+  logArea.querySelectorAll('.log-time').forEach(el=>el.textContent=now);
+  renderModeller(); renderTablolar(); selectAlgo(aktif, true);   // varsayılan (sızıntısız kurulum) değerleri
+  analizYukle();    // daha önce çalıştırılmış analiz varsa dashboard'a uygula
+  uipathDurum();
+});
+</script>
+</body>
+</html>

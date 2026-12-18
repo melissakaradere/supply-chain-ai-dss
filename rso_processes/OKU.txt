@@ -1,0 +1,8 @@
+UiPath projeleri buraya konur. proxy.py şu yolları arar:
+  rso_processes/FasonStokRaporuCek/Main.xaml
+  rso_processes/TedarikciGuncelle/Main.xaml
+  rso_processes/YaslanmaRaporuCek/Main.xaml
+  rso_processes/TedarikciEskalayon/Main.xaml
+  rso_processes/FasonRaporOlustur/Main.xaml
+  rso_processes/UyariMailGonder/Main.xaml
+Dosya ya da UiPath Robot yoksa fason ajanındaki butonlar simülasyon modunda çalışır.

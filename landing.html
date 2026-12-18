@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sanitary Firm — AI Supply Chain Center</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap');
+
+:root {
+  --bg:     #f3f5f9;
+  --s1:     #ffffff;
+  --s2:     #f6f8fb;
+  --border: #dde3ec;
+  --text:   #2b3a4f;
+  --dim:    #66758c;
+  --bright: #0f1b2d;
+  --mono:   'JetBrains Mono', monospace;
+  --sans:   'Syne', sans-serif;
+  --cyan:   #0b7ec2;
+  --green:  #0a8a56;
+  --orange: #c96a00;
+  --red:    #d62845;
+  --purple: #7a3fe0;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; background:var(--bg); color:var(--text); font-family:var(--sans); }
+
+body {
+  display:flex; flex-direction:column; align-items:center;
+  min-height:100vh;
+  background-image: radial-gradient(ellipse at 20% 20%, rgba(11,126,194,.04) 0%, transparent 60%),
+                    radial-gradient(ellipse at 80% 80%, rgba(10,138,86,.03) 0%, transparent 60%);
+}
+
+/* HEADER */
+.header {
+  width:100%; display:flex; align-items:center; justify-content:space-between;
+  padding:0 40px; height:56px;
+  background:var(--s1); border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo { font-family:var(--mono); font-size:13px; color:var(--cyan); letter-spacing:3px; font-weight:700; }
+.logo em { color:var(--dim); font-style:normal; }
+.header-right { display:flex; align-items:center; gap:16px; }
+.live { display:flex; align-items:center; gap:6px; }
+.live-dot { width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); animation:blink 1.5s infinite; }
+.live-text { font-family:var(--mono); font-size:10px; color:var(--green); letter-spacing:2px; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+.clock { font-family:var(--mono); font-size:11px; color:var(--dim); }
+
+/* HERO */
+.hero {
+  text-align:center; padding:72px 20px 48px;
+  display:flex; flex-direction:column; align-items:center; gap:16px;
+}
+.hero-badge {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:5px 16px; border-radius:20px;
+  border:1px solid rgba(11,126,194,.2); background:rgba(11,126,194,.05);
+  font-family:var(--mono); font-size:10px; color:var(--cyan); letter-spacing:2px;
+}
+.hero h1 {
+  font-family:var(--sans); font-size:42px; font-weight:800;
+  color:var(--bright); line-height:1.1; letter-spacing:-1px;
+}
+.hero h1 span { color:var(--cyan); }
+.hero p { font-size:15px; color:var(--dim); max-width:520px; line-height:1.7; }
+
+/* STAT BAR */
+.stat-bar {
+  display:flex; gap:32px; padding:20px 40px;
+  background:var(--s1); border:1px solid var(--border); border-radius:14px;
+  margin-bottom:8px;
+}
+.stat-item { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.stat-val { font-family:var(--mono); font-size:22px; font-weight:700; color:var(--bright); }
+.stat-lbl { font-family:var(--mono); font-size:9px; color:var(--dim); letter-spacing:2px; text-transform:uppercase; }
+
+/* AGENT GRID */
+.agent-grid {
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr));
+  gap:24px; width:100%; max-width:1100px; padding:0 40px 60px;
+}
+
+.agent-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:16px; overflow:hidden;
+  transition:all .25s; cursor:pointer;
+  display:flex; flex-direction:column;
+  text-decoration:none; color:inherit;
+  position:relative;
+}
+.agent-card::before {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(135deg, var(--card-color, var(--cyan)) 0%, transparent 60%);
+  opacity:.03; transition:opacity .25s;
+}
+.agent-card:hover { border-color:var(--card-color, var(--cyan)); transform:translateY(-3px); box-shadow:0 12px 40px rgba(15,27,45,.14); }
+.agent-card:hover::before { opacity:.07; }
+
+.card-head {
+  padding:28px 28px 20px;
+  display:flex; align-items:flex-start; gap:16px;
+  border-bottom:1px solid var(--border);
+}
+.card-icon {
+  width:52px; height:52px; border-radius:13px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:24px; border:1px solid; background:#fff;
+  transition:all .25s;
+}
+.card-meta { flex:1; }
+.card-tag {
+  font-family:var(--mono); font-size:9px; letter-spacing:3px;
+  text-transform:uppercase; margin-bottom:6px; opacity:.7;
+}
+.card-title { font-size:18px; font-weight:700; color:var(--bright); margin-bottom:4px; }
+.card-sub { font-size:12px; color:var(--dim); line-height:1.5; }
+
+.card-body { padding:20px 28px; flex:1; }
+.card-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+.cs-item { background:var(--s2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+.cs-val { font-family:var(--mono); font-size:15px; font-weight:700; line-height:1; }
+.cs-lbl { font-size:10px; color:var(--dim); margin-top:3px; letter-spacing:.5px; }
+
+.card-models { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:16px; }
+.model-pill {
+  padding:3px 9px; border-radius:10px; font-family:var(--mono); font-size:9px;
+  border:1px solid; letter-spacing:.5px; font-weight:700;
+}
+
+.card-foot {
+  padding:16px 28px; border-top:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.open-btn {
+  display:flex; align-items:center; gap:8px;
+  padding:9px 20px; border-radius:8px; border:1px solid;
+  font-family:var(--mono); font-size:11px; font-weight:700;
+  letter-spacing:1px; cursor:pointer; transition:all .2s;
+  background:transparent; text-transform:uppercase;
+}
+.owner { font-family:var(--mono); font-size:10px; color:var(--dim); }
+
+/* FOOTER */
+.footer {
+  width:100%; text-align:center; padding:20px;
+  border-top:1px solid var(--border);
+  font-family:var(--mono); font-size:10px; color:var(--dim); letter-spacing:1px;
+}
+.agent-card, .stat-bar { box-shadow:0 1px 3px rgba(15,27,45,.06); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">SANITARY<em>//</em>FIRM <em>·</em> AI SUPPLY CHAIN</div>
+  <div class="header-right">
+    <div class="live"><div class="live-dot"></div><span class="live-text">LIVE</span></div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-badge">◉ ENM457/458 BACHELOR'S THESIS · 2025–2026</div>
+  <h1>AI Supply Chain<br><span>Operational Risk Center</span></h1>
+  <p>Stock analysis, subcontract stock risk and purchasing escalation forecasting with multi-layer AI and RPA.<br>Choose an agent to start.</p>
+
+  <div class="stat-bar">
+    <div class="stat-item"><div class="stat-val" style="color:var(--cyan)">15</div><div class="stat-lbl">Model</div></div>
+    <div class="stat-item"><div class="stat-val" style="color:var(--green)">10.2K</div><div class="stat-lbl">Product Records</div></div>
+    <div class="stat-item"><div class="stat-val" style="color:var(--orange)">1.7K</div><div class="stat-lbl">Subcontract Records</div></div>
+    <div class="stat-item"><div class="stat-val" style="color:var(--red)">63</div><div class="stat-lbl">Critical Products</div></div>
+    <div class="stat-item"><div class="stat-val" style="color:var(--purple)">3</div><div class="stat-lbl">Active Agents</div></div>
+  </div>
+</div>
+
+<div class="agent-grid">
+
+  <!-- STOK TÜKENMESİ -->
+  <a class="agent-card" href="stok_command_center.html" style="--card-color:var(--cyan)">
+    <div class="card-head">
+      <div class="card-icon" style="border-color:rgba(11,126,194,.3);color:var(--cyan)">📦</div>
+      <div class="card-meta">
+        <div class="card-tag" style="color:var(--cyan)">Stock Analysis · Melissa Bilge Karadere</div>
+        <div class="card-title">Stock-Out Risk</div>
+        <div class="card-sub">Classifying the product portfolio into four risk groups (v3 — data leakage removed)</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-stats">
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--red)">28</div>
+          <div class="cs-lbl">High-Risk Products</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--cyan)">0.4513</div>
+          <div class="cs-lbl">Random Forest Macro F1</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--orange)">4,258</div>
+          <div class="cs-lbl">Excess-Stock Products</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--bright)">10,241</div>
+          <div class="cs-lbl">Total Records</div>
+        </div>
+      </div>
+      <div class="card-models">
+        <span class="model-pill" style="color:#0b7ec2;border-color:rgba(11,126,194,.3)">Random Forest</span>
+        <span class="model-pill" style="color:#0a8a56;border-color:rgba(10,138,86,.3)">Gradient Boosting</span>
+        <span class="model-pill" style="color:#a87400;border-color:rgba(168,116,0,.3)">Decision Tree</span>
+        <span class="model-pill" style="color:#c9356b;border-color:rgba(201,53,107,.3)">Logistic Regression</span>
+        <span class="model-pill" style="color:#7a5ce0;border-color:rgba(122,92,224,.3)">SVM</span>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span class="owner">seg.xlsx · moq.xlsx · SAP</span>
+      <button class="open-btn" style="color:var(--cyan);border-color:rgba(11,126,194,.3)">Open Agent →</button>
+    </div>
+  </a>
+
+  <!-- FASON RİSK -->
+  <a class="agent-card" href="fason_stok_risk_ajan.html" style="--card-color:var(--orange)">
+    <div class="card-head">
+      <div class="card-icon" style="border-color:rgba(201,106,0,.3);color:var(--orange)">🏭</div>
+      <div class="card-meta">
+        <div class="card-tag" style="color:var(--orange)">Operational Risk · Kutay Pekşen</div>
+        <div class="card-title">Subcontract Stock Risk</div>
+        <div class="card-sub">Ageing analysis of subcontract stock and supplier risk scoring</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-stats">
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--red)">35</div>
+          <div class="cs-lbl">URGENT Records</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--orange)">0.3220</div>
+          <div class="cs-lbl">RF Macro F1 (leakage-free)</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--orange)">288</div>
+          <div class="cs-lbl">CRITICAL Records</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--bright)">1,742</div>
+          <div class="cs-lbl">Total Records</div>
+        </div>
+      </div>
+      <div class="card-models">
+        <span class="model-pill" style="color:#b8722a;border-color:rgba(184,114,42,.3)">XGBoost</span>
+        <span class="model-pill" style="color:#8a5cc7;border-color:rgba(138,92,199,.3)">SVM</span>
+        <span class="model-pill" style="color:#2f78c4;border-color:rgba(47,120,196,.3)">Random Forest</span>
+        <span class="model-pill" style="color:#1f9e74;border-color:rgba(31,158,116,.3)">Isolation Forest</span>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span class="owner">fason_stok_raporu.xlsx · SAP · UiPath</span>
+      <button class="open-btn" style="color:var(--orange);border-color:rgba(201,106,0,.3)">Open Agent →</button>
+    </div>
+  </a>
+
+  <!-- ESKALASYON TAHMİNİ -->
+  <a class="agent-card" href="talep_tahmini_agent.html" style="--card-color:var(--green)">
+    <div class="card-head">
+      <div class="card-icon" style="border-color:rgba(10,138,86,.3);color:var(--green)">📈</div>
+      <div class="card-meta">
+        <div class="card-tag" style="color:var(--green)">Purchasing · Escalation Forecast</div>
+        <div class="card-title">Escalation Forecast Agent</div>
+        <div class="card-sub">Purchasing decision support with Diesel, PTF, USD/TRY and EUR/TRY forecasts</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-stats">
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--green)">3.96%</div>
+          <div class="cs-lbl">Diesel Test MAPE</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--green)">10.38%</div>
+          <div class="cs-lbl">PTF Test MAPE</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--cyan)">1.89%</div>
+          <div class="cs-lbl">USD/TRY Test MAPE</div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-val" style="color:var(--bright)">2.74%</div>
+          <div class="cs-lbl">EUR/TRY Test MAPE</div>
+        </div>
+      </div>
+      <div class="card-models">
+        <span class="model-pill" style="color:#0b7ec2;border-color:rgba(11,126,194,.3)">Naive</span>
+        <span class="model-pill" style="color:#0a8a56;border-color:rgba(10,138,86,.3)">Naive+Drift</span>
+        <span class="model-pill" style="color:#c9356b;border-color:rgba(201,53,107,.3)">SARIMA-log</span>
+        <span class="model-pill" style="color:#a87400;border-color:rgba(168,116,0,.3)">Holt-Winters</span>
+        <span class="model-pill" style="color:#0b7ec2;border-color:rgba(11,126,194,.3)">Brent+USD-Ridge</span>
+        <span class="model-pill" style="color:#7a5ce0;border-color:rgba(122,92,224,.3)">Prophet</span>
+      </div>
+    </div>
+    <div class="card-foot">
+      <span class="owner">Opet API · EPİAŞ · yfinance</span>
+      <button class="open-btn" style="color:var(--green);border-color:rgba(10,138,86,.3)">Open Agent →</button>
+    </div>
+  </a>
+
+</div>
+
+<footer class="footer">
+  Sanitary Firm · ENM458 Bachelor's Thesis 2025–2026 · Prof. Dr. Zehra Kamışlı Öztürk
+</footer>
+
+<script>
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+</script>
+</body>
+</html>

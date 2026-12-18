@@ -1,0 +1,83 @@
+/* sohbet.css — sohbet panellerinin ortak görünümü (açık tema, büyük yazı, geniş balon, markdown tabloları).
+   Sayfaların kendi <style> bloğundan SONRA yüklenir; aynı sınıfları buradaki değerler ezer. */
+
+:root { --chat-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+
+/* ---- sohbet alanı: daha büyük yazı, sağa doğru genişleyen balon ---- */
+.chat-area { padding:24px 32px; gap:18px; }
+.msg { gap:12px; }
+.msg-av { width:36px; height:36px; border-radius:9px; font-size:15px; }
+.msg.user .msg-av { font-size:11px; }
+.msg-bubble {
+  max-width:min(1120px, calc(100% - 56px)); padding:16px 20px; border-radius:12px;
+  font-family:var(--chat-font); font-size:15.5px; line-height:1.65; color:var(--text);
+  box-shadow:0 1px 2px rgba(15,27,45,.05);
+}
+.msg.agent .msg-bubble { flex:1 1 auto; min-width:0; }           /* yanıt, alanın sağına kadar genişler */
+.msg.user .msg-bubble  { max-width:min(820px, 78%); color:var(--bright); font-weight:500; }
+.msg-model-tag { font-size:11px; padding:3px 10px; border-radius:9px; margin-bottom:10px; }
+.sys-note span { font-size:11px; padding:4px 12px; }
+.thinking { font-size:13px; padding:12px 16px; max-width:340px; }
+.thinking span { font-size:13px !important; }
+.welcome h2 { font-size:18px; }
+.welcome p  { font-size:15px; max-width:520px; font-family:var(--chat-font); }
+.chip { font-size:12.5px; padding:7px 14px; }
+.input-wrap { padding:14px 32px 12px; }
+.input-wrap .input-row { padding:10px 14px; border-radius:12px; background:var(--s1); }
+.input-wrap textarea, .chat textarea { font-family:var(--chat-font); font-size:15px; line-height:1.5; }
+.input-wrap textarea { max-height:140px; }
+.send-btn { width:40px; height:40px; border-radius:9px; font-size:16px; color:#fff; }
+.send { color:#fff; }
+.input-hint { font-size:11px; margin-top:8px; letter-spacing:0; }
+.input-hint b { color:var(--text); }
+
+/* eskalasyon sayfasındaki yan sohbet paneli */
+.chat { width:480px; }
+.chat .chat-area { padding:16px; gap:12px; }
+.chat textarea { height:44px; }
+.chat .send { width:44px; font-size:15px; }
+.chat .chat-head { font-size:10px; }
+.chat .msg { font-family:var(--chat-font); font-size:14.5px; line-height:1.6; padding:12px 14px; max-width:96%; color:var(--text); }
+.chat .msg.user { color:var(--bright); font-weight:500; }
+.chat .chip { font-size:11.5px; padding:5px 11px; }
+.chat .gizlilik-notu { padding:0 14px 10px; font-family:var(--mono); font-size:10px; color:var(--dim); line-height:1.5; }
+
+/* ---- rozetler (açık tema) ---- */
+.badge    { border:1px solid; }
+.b-red    { background:#fdecef; color:#b3142e; border-color:#f5b5c0; }
+.b-orange { background:#fff1e0; color:#a85400; border-color:#f3c998; }
+.b-yellow { background:#fdf5d6; color:#8a6400; border-color:#ead58a; }
+.b-green  { background:#e3f6ec; color:#0a7045; border-color:#a9dfc2; }
+.b-blue   { background:#e9eefc; color:#3552c8; border-color:#b9c7f3; }
+.msg-bubble .badge, .chat .msg .badge { font-size:11px; padding:2px 8px; border-radius:5px; letter-spacing:.3px; vertical-align:1px; }
+
+/* ---- markdown (modelin yanıtı) ---- */
+.md > :first-child { margin-top:0; }
+.md > :last-child  { margin-bottom:0; }
+.md p  { margin:0 0 10px; }
+.md h3, .md h4, .md h5 { font-family:var(--chat-font); color:var(--bright); font-weight:700; line-height:1.3; margin:18px 0 8px; letter-spacing:0; }
+.md h3 { font-size:1.22em; }
+.md h4 { font-size:1.08em; }
+.md h5 { font-size:.95em; text-transform:uppercase; letter-spacing:.5px; }
+.md ul, .md ol { margin:0 0 10px; padding-left:24px; }
+.md li { margin:3px 0; }
+.md hr { border:none; border-top:1px solid var(--border); margin:16px 0; }
+.md strong { color:var(--bright); font-weight:700; }
+.md code { font-family:var(--mono); font-size:.88em; padding:1px 6px; border-radius:4px; background:var(--s3); border:1px solid var(--border); color:var(--bright); }
+.md .md-tablo { overflow-x:auto; margin:8px 0 14px; }
+.md table { width:100%; border-collapse:collapse; font-family:var(--chat-font); font-size:.94em; }
+.md th { text-align:left; padding:9px 12px; background:var(--s3); color:var(--bright); font-family:inherit; font-size:inherit; font-weight:700;
+         letter-spacing:0; text-transform:none; border-bottom:2px solid var(--bright); white-space:nowrap; }
+.md td { padding:8px 12px; border-bottom:1px solid var(--border); font-family:inherit; font-size:inherit; vertical-align:top; }
+.md tbody tr:nth-child(even) td { background:var(--s2); }
+.md tbody tr:last-child td { border-bottom:2px solid var(--bright); }
+.md th.num, .md td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+/* ---- açık tema: panolar ---- */
+.card, .param, .agent-card, .stat-bar { box-shadow:0 1px 3px rgba(15,27,45,.06); }
+.risk-dist-bar { color:var(--bright) !important; white-space:nowrap; }
+.toast { background-color:var(--s1); box-shadow:0 4px 14px rgba(15,27,45,.12); }
+.model-comp-val { width:auto !important; min-width:46px; white-space:nowrap; }
+.param-ad { text-transform:uppercase; }
+.md .badge { white-space:nowrap; }
+.chat .md table { width:max-content; min-width:100%; }      /* dar panelde tablo yana kayar, hücreler ezilmez */
