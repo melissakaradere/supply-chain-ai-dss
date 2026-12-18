@@ -139,5 +139,6 @@ Code comments and variable names are in Turkish; the user interface and model an
 
 - **Melissa Bilge Karadere** — stock-out risk agent
 - **Kutay Pekşen** — subcontract stock risk agent
+- **Deniz İlaslan** — purchasing escalation forecast agent
 
 Bachelor's thesis, Department of Industrial Engineering, Eskişehir Technical University.
